@@ -62,7 +62,8 @@ def merge(lines: list[str], prefs: Prefs) -> list[str]:
 def main():
     src, dst = sys.argv[1:]
     with open(src) as f:
-        prefs = parse(f)
+        # REAPER does not expand variables, nor ~ in all settings
+        prefs = parse(map(os.path.expandvars, f))
     # surrogateescape: paths stored by REAPER may not be valid UTF-8
     mode: dict[str, Any] = {
         "encoding": "utf-8",
