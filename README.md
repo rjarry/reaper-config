@@ -97,3 +97,13 @@ sfizz-ui in a tarball. To update, change `commit` and `date` in
 ```
 make test
 ```
+
+## License
+
+GPL-3.0-only, see [LICENSE](LICENSE). The layout of the EXS24 files comes from
+[ConvertWithMoss](https://github.com/git-moss/ConvertWithMoss) (LGPL-3.0) and
+the one of the Logic Pro X songs from
+[LogicProFormatWriter](https://github.com/jonkubis/LogicProFormatWriter) (MIT).
+
+This project is not affiliated with Apple. Logic Pro and EXS24 are trademarks of
+Apple Inc.
