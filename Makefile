@@ -1,5 +1,6 @@
 REAPER_DIR ?= $(HOME)/.config/REAPER
 PLUGINS = $(REAPER_DIR)/UserPlugins
+THEMES = $(REAPER_DIR)/ColorThemes
 SWS = $(PLUGINS)/reaper_sws-x86_64.so
 JS = $(PLUGINS)/reaper_js_ReaScriptAPI64.so
 
@@ -21,6 +22,9 @@ check-closed:
 .PHONY: install
 install: check-closed $(SWS) $(JS)
 	python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
+	python3 -B config/theme.py config/theme.ini $(THEMES)/Default_7.0.ReaperThemeZip \
+		$(THEMES)/Logic.ReaperThemeZip
+	cp config/libSwell-user.colortheme $(REAPER_DIR)/
 	[ $(REAPER_DIR)/reaper-kb.ini -ef config/reaper-kb.ini ] || \
 		ln -s --backup=numbered $(CURDIR)/config/reaper-kb.ini $(REAPER_DIR)/reaper-kb.ini
 
