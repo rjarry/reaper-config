@@ -143,6 +143,25 @@ class Exs2SfzTest(unittest.TestCase):
             # the value of the instrument
             self.assertIn("amp_velcurve_1=0.1 ", Path(a).read_text())
 
+    def test_fit(self):
+        zones = exs.parse(instrument("<")).zones  # keys 42 and 60
+        fitted = exs2sfz.fit(zones, 20, 127)
+        self.assertEqual([z.keys for z in fitted], [(20, 42), (60, 127)])
+        fitted = exs2sfz.fit(zones, 0, 50)
+        self.assertEqual([z.keys for z in fitted], [(0, 42)])
+
+    def test_substitute(self):
+        with tempfile.TemporaryDirectory() as t:
+            tmp = Path(t).resolve()
+            (tmp / "hat.wav").touch()
+            (tmp / "MUSICMAN 1.exs").write_bytes(instrument("<"))
+            files = exs2sfz.index([t])
+            text, warnings = exs2sfz.convert_plugin("Attitude Bass.exs", {}, tmp, files)
+            self.assertIn("lokey=0 hikey=42", text)
+            self.assertEqual(warnings, ["replaced by MUSICMAN 1.exs"])
+            with self.assertRaises(ValueError):
+                exs2sfz.convert_plugin("Steinway Piano.exs", {}, tmp, files)
+
     def test_old_group(self):
         # bytes 3 and 4 are swapped in old files
         old = bytes([0, 0, 0, 0, 1, 0, 127]) + bytes(85)

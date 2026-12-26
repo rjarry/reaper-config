@@ -8,10 +8,12 @@ import re
 import sys
 from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import replace
 from pathlib import Path
 
 from . import exs, sfz
 from .song import Song
+from .substitutes import SUBSTITUTES
 
 # Instruments which sound the same in all songs, whatever their settings.
 SAME_IN_ALL_SONGS = {"drumkit diabeteman.exs"}
@@ -53,6 +55,22 @@ def find(sample: exs.Sample, files: dict[str, list[str]], source: Path) -> str |
     )
 
 
+def fit(zones: list[exs.Zone], low: int, high: int) -> list[exs.Zone]:
+    """
+    Limit zones to a range of keys. The first and last ones are extended if they
+    do not reach its ends.
+    """
+    first = min(z.keys[0] for z in zones)
+    last = max(z.keys[1] for z in zones)
+    fitted = []
+    for z in zones:
+        start = low if z.keys[0] == first else max(low, z.keys[0])
+        end = high if z.keys[1] == last else min(high, z.keys[1])
+        if start <= end:
+            fitted.append(replace(z, keys=(start, end)))
+    return fitted
+
+
 def convert(
     instrument: exs.Instrument, source: Path, folder: Path, files: dict[str, list[str]]
 ) -> tuple[str, list[str]]:
@@ -87,12 +105,25 @@ def convert_plugin(
     Convert the instrument of a song. The parameters of the song replace the ones
     of the instrument.
     """
-    if name.lower() not in files:
+    if name.lower() in files:
+        source = Path(files[name.lower()][0])
+        instrument = exs.parse(source.read_bytes())
+        instrument.params |= params
+        return convert(instrument, source, folder, files)
+    parts = SUBSTITUTES.get(name.lower(), [])
+    if not parts or any(part.lower() not in files for part, _ in parts):
         raise ValueError("instrument not found")
-    source = Path(files[name.lower()][0])
-    instrument = exs.parse(source.read_bytes())
-    instrument.params |= params
-    return convert(instrument, source, folder, files)
+    texts = []
+    warnings = ["replaced by " + ", ".join(part for part, _ in parts)]
+    ends = [key - 1 for _, key in parts[1:]] + [127]
+    for (part, low), high in zip(parts, ends):
+        source = Path(files[part.lower()][0])
+        instrument = exs.parse(source.read_bytes())
+        instrument.zones = fit(instrument.zones, low, high)
+        text, extra = convert(instrument, source, folder, files)
+        texts.append(text)
+        warnings += extra
+    return "\n".join(texts), warnings
 
 
 def convert_song(song: Song, folder: Path, files: dict[str, list[str]]):

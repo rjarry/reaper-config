@@ -70,7 +70,9 @@ They are specific to the song, which has its own instrument settings (ignored fo
 `DrumKIT Diabeteman`, which is the same in all songs). The project
 refers to them with absolute paths: convert the song again instead of moving it.
 
-A warning is printed for instruments which are not found.
+Instruments of the Logic library are replaced by the closest ones I have, listed
+in `logic2reaper/substitutes.py`. A warning is printed for each of them, and for
+instruments which are not found.
 
 ## Converting EXS24 instruments
 
