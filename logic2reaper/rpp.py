@@ -2,6 +2,7 @@
 REAPER project writer.
 """
 
+from . import sfizz
 from .song import TICKS, AudioItem, MidiItem, Song, Track
 
 CUSTOM = 0x1000000  # flag of custom colors
@@ -99,6 +100,8 @@ def write_track(song: Song, track: Track) -> list[str]:
             for tick, value in points:
                 lines.append(f"PT {song.seconds(tick):.12f} {sign * value:.8f} 0")
             lines.append(">")
+    if track.sfz:
+        lines += sfizz.fx_chain(track.sfz)
     for item in track.items:
         lines += write_item(song, item)
     return lines + [">"]

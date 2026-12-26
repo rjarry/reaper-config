@@ -11,6 +11,10 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from . import exs, sfz
+from .song import Song
+
+# Instruments which sound the same in all songs, whatever their settings.
+SAME_IN_ALL_SONGS = {"drumkit diabeteman.exs"}
 
 
 def index(folders: Iterable[str]) -> dict[str, list[str]]:
@@ -49,11 +53,12 @@ def find(sample: exs.Sample, files: dict[str, list[str]], source: Path) -> str |
     )
 
 
-def convert(source: Path, output: Path, files: dict[str, list[str]]) -> list[str]:
+def convert(
+    instrument: exs.Instrument, source: Path, folder: Path, files: dict[str, list[str]]
+) -> tuple[str, list[str]]:
     """
-    Write the SFZ file and return a list of warnings.
+    Return the text of an SFZ file for this folder and a list of warnings.
     """
-    instrument = exs.parse(source.read_bytes())
     paths = []
     missing = []
     for sample in instrument.samples:
@@ -61,15 +66,67 @@ def convert(source: Path, output: Path, files: dict[str, list[str]]) -> list[str
         if path is None:
             missing.append(sample.name)
         else:
-            path = os.path.relpath(path, output.parent.resolve())
+            path = os.path.relpath(path, folder.resolve())
         paths.append(path)
     text, warnings = sfz.write(instrument, paths)
     if missing:
         count = f"{len(missing)}/{len(paths)}"
         warnings.append(f"{count} samples not found: {', '.join(missing)}")
+    return text, warnings
+
+
+def write(output: Path, text: str):
     with open(output, "x", encoding="utf-8", errors="surrogateescape") as f:
         f.write(text)
-    return warnings
+
+
+def convert_plugin(
+    name: str, params: dict[int, int], folder: Path, files: dict[str, list[str]]
+) -> tuple[str, list[str]]:
+    """
+    Convert the instrument of a song. The parameters of the song replace the ones
+    of the instrument.
+    """
+    if name.lower() not in files:
+        raise ValueError("instrument not found")
+    source = Path(files[name.lower()][0])
+    instrument = exs.parse(source.read_bytes())
+    instrument.params |= params
+    return convert(instrument, source, folder, files)
+
+
+def convert_song(song: Song, folder: Path, files: dict[str, list[str]]):
+    """
+    Convert the EXS24 instruments of all tracks into a new folder. Songs have
+    their own settings, so the files cannot be shared between songs.
+    """
+    done: dict[tuple[str, frozenset[tuple[int, int]]], str] = {}
+    for track in song.tracks:
+        for plugin in track.plugins:
+            if plugin.name != "EXS24":
+                continue
+            name, params = exs.plugin_settings(plugin.data)
+            if not name:
+                continue
+            if name.lower() in SAME_IN_ALL_SONGS:
+                params = {}
+            key = name, frozenset(params.items())
+            if key not in done:
+                done[key] = ""
+                try:
+                    text, warnings = convert_plugin(name, params, folder, files)
+                except ValueError as e:
+                    song.warnings.append(f"{name}: {e}")
+                    continue
+                song.warnings += [f"{name}: {w}" for w in warnings]
+                stem = name.removesuffix(".exs").replace("/", "_")
+                number = sum(other == name for other, _ in done)
+                suffix = f" {number}" if number > 1 else ""
+                output = folder / f"{stem}{suffix}.sfz"
+                folder.mkdir(exist_ok=True)
+                write(output, text)
+                done[key] = str(output.resolve())
+            track.sfz = done[key]
 
 
 def main():
@@ -89,7 +146,10 @@ def main():
     for source in args.instrument:
         try:
             output = args.output / (source.stem + ".sfz")
-            for warning in dict.fromkeys(convert(source, output, files)):
+            instrument = exs.parse(source.read_bytes())
+            text, warnings = convert(instrument, source, args.output, files)
+            write(output, text)
+            for warning in dict.fromkeys(warnings):
                 print(f"{source}: warning: {warning}", file=sys.stderr)
         except (OSError, ValueError) as e:
             print(f"{source}: error: {e}", file=sys.stderr)

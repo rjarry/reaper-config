@@ -144,6 +144,28 @@ def parameters(b: bytes, order: str) -> dict[int, int]:
     return {key: value for key, value in zip(b[4 : 4 + count], values) if key}
 
 
+def plugin_settings(data: bytes) -> tuple[str, dict[int, int]]:
+    """
+    Return the name of the instrument used by the EXS24 plugin of a song and its
+    parameters. They replace the ones of the instrument.
+    """
+    order = "<"
+    start = data.find(b"PMAS1MAS")
+    if start < 0:
+        order = ">"
+        start = data.find(b"SAMPSAM1")
+        if start < 0:
+            raise ValueError("EXS24 settings not found")
+    start += 8
+    params = {}
+    for offset in range(start + 64, len(data) - 7, 8):
+        key, value = struct.unpack_from(order + "2i", data, offset)
+        if not 0 < key < 256:
+            break
+        params[key] = value
+    return text(data[start : start + 64]), params
+
+
 def parse(data: bytes) -> Instrument:
     if len(data) < HEADER or data[16:20] not in MAGICS:
         raise ValueError("not an EXS24 instrument")

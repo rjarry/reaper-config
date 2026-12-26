@@ -50,12 +50,27 @@ default blue of Logic and tracks have the main color of their regions.
 
 Not converted yet:
 
-- plugins and instruments, they are only listed (EXS24 instruments have to be
-  converted and loaded by hand, see below)
+- plugins and instruments other than EXS24, they are only listed
 - bus sends
 - fade and crossfade shapes
 - plugin automation
 - `.lso` songs (older versions of Logic)
+
+### EXS24 tracks
+
+With `-s`, a folder where EXS24 instruments and their samples are searched in
+all sub folders, the instruments are converted and loaded in sfizz (see below):
+
+```
+python3 -m logic2reaper -s ~/samples "My Song.logic" my-song.rpp
+```
+
+The SFZ files go to a new folder, `my-song instruments`, next to the project.
+They are specific to the song, which has its own instrument settings (ignored for
+`DrumKIT Diabeteman`, which is the same in all songs). The project
+refers to them with absolute paths: convert the song again instead of moving it.
+
+A warning is printed for instruments which are not found.
 
 ## Converting EXS24 instruments
 

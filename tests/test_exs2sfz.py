@@ -1,9 +1,11 @@
+import base64
 import struct
 import tempfile
 import unittest
 from pathlib import Path
 
-from logic2reaper import exs, exs2sfz, sfz
+from logic2reaper import exs, exs2sfz, rpp, sfz
+from logic2reaper.song import Plugin, Song, Track
 
 
 def block(order: str, kind: int, name: bytes, payload: bytes, flag: int = 0) -> bytes:
@@ -77,9 +79,11 @@ class Exs2SfzTest(unittest.TestCase):
                     (tmp / name / "hat.WAV").touch()
                 (tmp / "k.exs").write_bytes(instrument(order, flag))
                 files = exs2sfz.index([t])
-                output = tmp / "k.sfz"
-                self.assertEqual(exs2sfz.convert(tmp / "k.exs", output, files), [])
-                lines = output.read_text().splitlines()
+                source = tmp / "k.exs"
+                kit = exs.parse(source.read_bytes())
+                text, warnings = exs2sfz.convert(kit, source, tmp, files)
+                self.assertEqual(warnings, [])
+                lines = text.splitlines()
             self.assertIn("global_volume=2.01", lines[1].split())
             self.assertIn("amp_velcurve_1=0.1", lines[1].split())
             loop, hat = (line for line in lines if line.startswith("<region>"))
@@ -90,6 +94,54 @@ class Exs2SfzTest(unittest.TestCase):
             self.assertTrue(hat.endswith(" sample=Kit A/hat.WAV"))
             self.assertIn("ampeg_decay=10 ampeg_sustain=0", lines[-2])
             self.assertIn("polyphony=1", lines[-2])
+
+    def test_song(self):
+        """
+        Three tracks: the last one has other settings than the first ones.
+        """
+        with tempfile.TemporaryDirectory() as t:
+            tmp = Path(t).resolve()
+            (tmp / "hat.wav").touch()
+            (tmp / "Kit").write_bytes(instrument("<"))
+            song = Song("s", [(0, 60.0)], [(0, 4, 4)])
+            for magic, order, velocity in (
+                (b"PMAS1MAS", "<", -40),
+                (b"SAMPSAM1", ">", -40),
+                (b"PMAS1MAS", "<", -60),
+            ):
+                data = bytes(40) + magic + b"kit".ljust(64, b"\0")
+                data += struct.pack(order + "6i", exs.VELOCITY, velocity, 0, 5, 9, 9)
+                plugin = Plugin(0, "EXS24", "", "CLEM", data)
+                song.tracks.append(Track("t", plugins=[plugin]))
+            exs2sfz.convert_song(song, tmp / "out", exs2sfz.index([t]))
+            self.assertEqual(song.warnings, [])
+            a, b, c = (track.sfz for track in song.tracks)
+            self.assertEqual((a, b), (str(tmp / "out/kit.sfz"), a))
+            self.assertEqual(c, str(tmp / "out/kit 2.sfz"))
+            self.assertIn("amp_velcurve_1=0.01 ", Path(a).read_text() + " ")
+            self.assertIn("amp_velcurve_1=0.001", Path(c).read_text())
+        lines = rpp.write(song).splitlines()
+        start = lines.index("BYPASS 0 0 0") + 3
+        chunk = b"".join(map(base64.b64decode, lines[start : lines.index(">", start)]))
+        self.assertIn(a.encode() + b"\0", chunk)
+
+    def test_same_in_all_songs(self):
+        name = "DrumKIT Diabeteman.exs"
+        with tempfile.TemporaryDirectory() as t:
+            tmp = Path(t).resolve()
+            (tmp / "hat.wav").touch()
+            (tmp / name).write_bytes(instrument("<"))
+            song = Song("s", [(0, 60.0)], [(0, 4, 4)])
+            for velocity in (-40, -60):
+                data = b"PMAS1MAS" + name.encode().ljust(64, b"\0")
+                data += struct.pack("<4i", exs.VELOCITY, velocity, 0, 0)
+                plugin = Plugin(0, "EXS24", "", "CLEM", data)
+                song.tracks.append(Track("t", plugins=[plugin]))
+            exs2sfz.convert_song(song, tmp / "out", exs2sfz.index([t]))
+            a, b = (track.sfz for track in song.tracks)
+            self.assertEqual(a, b)
+            # the value of the instrument
+            self.assertIn("amp_velcurve_1=0.1 ", Path(a).read_text())
 
     def test_old_group(self):
         # bytes 3 and 4 are swapped in old files

@@ -68,6 +68,7 @@ class Track:
     plugins: list[Plugin] = field(default_factory=list)
     items: list[MidiItem | AudioItem] = field(default_factory=list)
     color: int | None = None
+    sfz: str = ""  # instrument, if any
 
 
 @dataclass
