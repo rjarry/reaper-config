@@ -44,12 +44,30 @@ volume and pan automation.
 
 Not converted yet:
 
-- plugins and instruments, they are only listed
+- plugins and instruments, they are only listed (EXS24 instruments have to be
+  converted and loaded by hand, see below)
 - bus sends
 - fade and crossfade shapes
 - plugin automation
 - `.lso` songs (older versions of Logic)
-- EXS24 sampler instruments (`.exs`)
+
+## Converting EXS24 instruments
+
+`exs2sfz` converts EXS24 instruments to SFZ, to play them with sfizz (see
+below). `-s` is a folder where the samples are searched, in all sub folders. The
+last argument is an existing folder for the new files:
+
+```
+python3 -m logic2reaper.exs2sfz -s ~/samples ~/samples/*.exs ~/sfz
+```
+
+The samples are neither copied nor changed. The SFZ files refer to them with
+relative paths, so they stop working if either is moved.
+
+Two things are guesses, compare with Logic when in doubt: how the volume follows
+the velocity (`amp_velcurve_1` in the SFZ files) and the envelope times. Filters,
+glide, unison, random selection, conditional groups and the modulation matrix
+(including vibrato with the modulation wheel) are not converted.
 
 ## Plugin packages
 
