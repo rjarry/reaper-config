@@ -33,7 +33,8 @@ def global_opcodes(params: dict[int, int]) -> Opcodes:
     bend_up = 100 * get(exs.BEND_UP, 2)
     ops: Opcodes = {
         "loop_mode": "no_loop",  # ignore the loops stored in the audio files
-        "global_volume": get(exs.VOLUME, 0),
+        # +3 dB because sfizz plays centered sounds 3 dB lower
+        "global_volume": get(exs.VOLUME, 0) + 3.01,
         "polyphony": get(exs.POLYPHONY, 0),
         "bend_up": bend_up,
         "pitch_random": get(exs.RANDOM_PITCH, 0),
@@ -137,7 +138,9 @@ def write(instrument: exs.Instrument, paths: list[str | None]) -> tuple[str, lis
     ]
     tune = 100 * (params.get(exs.COARSE_TUNE, 0) + params.get(exs.TRANSPOSE, 0))
     tune += params.get(exs.FINE_TUNE, 0)
-    lines = [header("global", global_opcodes(params))]
+    # By default, players apply the initial MIDI volume, which is -4 dB.
+    lines = [header("control", {"set_cc7": 127})]
+    lines.append(header("global", global_opcodes(params)))
     for number in sorted({z.group for z in instrument.zones}):
         group = (
             instrument.groups[number] if 0 <= number < len(instrument.groups) else None

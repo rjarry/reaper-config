@@ -80,8 +80,8 @@ class Exs2SfzTest(unittest.TestCase):
                 output = tmp / "k.sfz"
                 self.assertEqual(exs2sfz.convert(tmp / "k.exs", output, files), [])
                 lines = output.read_text().splitlines()
-            self.assertIn("global_volume=-1", lines[0])
-            self.assertIn("amp_velcurve_1=0.1", lines[0].split())
+            self.assertIn("global_volume=2.01", lines[1].split())
+            self.assertIn("amp_velcurve_1=0.1", lines[1].split())
             loop, hat = (line for line in lines if line.startswith("<region>"))
             self.assertIn(" lovel=0 hivel=127 ", loop)  # range not enabled
             self.assertIn("loop_continuous loop_start=100 loop_end=899", loop)
