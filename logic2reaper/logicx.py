@@ -1,0 +1,374 @@
+"""
+Convert the records of a Logic Pro X song into the neutral song model.
+"""
+
+import re
+from pathlib import Path
+
+from . import projectdata
+from .projectdata import (
+    END,
+    EVENT_ORIGIN,
+    REGION_ORIGIN,
+    Record,
+    events,
+    pstr,
+    s8,
+    u16,
+    u32,
+)
+from .song import AudioItem, MidiItem, Note, Plugin, Song, Track
+
+ARRANGE = (0x17, 1)
+TEMPO = (0x03, 0)
+METER = (0x01, 0)
+MARKERS = (0x16, 1)
+MIXER = 0x240000  # strips and plugins of the main audio driver
+UNITY = 90  # fader value for 0 dB
+DYNAMICS = {0: 1.0, 6: 1.0, 8: 1.12, 10: 1.5, 12: 2.0, 14: 4.0, 16: 4.0, 18: 4.0}
+CONTAINERS = (b"EVAW", b"FFIA", b"ffac", b" A4M")
+
+
+class Sequence:
+    def __init__(self, header: Record):
+        self.header = header.payload
+        self.name = pstr(self.header, 0x10)
+        size = u16(self.header, 0x10)
+        self.length = u32(self.header, 0x12 + size + size % 2 + 0x3C)
+        self.rows: list[bytes] = []
+        self.events: list[bytes] = []
+
+
+def cstr(b: bytes) -> str:
+    return b.split(b"\0")[0].decode("latin-1").strip()
+
+
+def panning(value: int) -> float:
+    return max(-1.0, (value - 64) / 63)
+
+
+def rtf_text(rtf: str) -> str:
+    text = re.sub(r"\{\\(fonttbl|colortbl|\*)[^{}]*(\{[^{}]*\}[^{}]*)*\}", "", rtf)
+    text = re.sub(
+        r"\\'([0-9a-f]{2})", lambda m: bytes.fromhex(m[1]).decode("cp1252"), text
+    )
+    text = re.sub(r"\\u(\d+) ?", lambda m: chr(int(m[1])), text)
+    text = re.sub(r"\\[a-z]+-?\d* ?|[\x00-\x1f]", " ", text)
+    return " ".join(re.sub(r"[{}\\]", "", text).split())
+
+
+class Importer:
+    def __init__(self, bundle: str | Path, records: list[Record]):
+        self.bundle = Path(bundle)
+        self.records = records
+        self.warnings: list[str] = []
+        self.sequences: dict[tuple[int, int], Sequence] = {}
+        self.regions: dict[tuple[int, int], bytes] = {}
+        self.files: dict[int, tuple[str, int]] = {}
+        self.objects: dict[int, bytes] = {}
+        # files by lower case name, per folder
+        self.disk: dict[Path, dict[str, Path]] = {}
+        self.index()
+
+    def index(self):
+        current = None
+        strips = []
+        self.plugins: dict[int, list[Plugin]] = {}
+        for r in self.records:
+            if r.tag == "MSeq":
+                current = Sequence(r)
+                self.sequences[r.cls, r.idx >> 18] = current
+            elif r.tag == "Trak":
+                assert current
+                current.rows.append(r.payload)
+            elif r.tag == "EvSq" and (r.cls, r.idx >> 18) in self.sequences:
+                self.sequences[r.cls, r.idx >> 18].events = list(events(r.payload))
+            elif r.tag == "Envi":
+                self.objects[r.idx >> 16] = r.payload
+            elif r.tag == "AuRg":
+                self.regions[r.idx >> 18, r.ordinal >> 16] = r.payload
+            elif r.tag == "AuFl":
+                self.files[r.idx >> 18] = self.audio_file(r.payload)
+            elif r.tag == "AuCO" and r.idx == MIXER and len(r.payload) > 0x7C:
+                strips.append((r.payload[4], u16(r.payload, 6), r.ordinal, r.payload))
+            elif r.tag == "AuCU" and r.idx == MIXER and u16(r.payload, 4) in (1, 2):
+                self.plugins.setdefault(r.ordinal, []).append(self.plugin(r))
+        # Environment objects refer to strips by their rank per type and number.
+        self.strips = [s[2:] for s in sorted(strips)]
+
+    def audio_file(self, p: bytes) -> tuple[str, int]:
+        name = p[10 : 10 + 2 * u16(p, 8)].decode("utf-16-le")
+        pos = max(p.find(tag) for tag in CONTAINERS)
+        if pos < 0:
+            self.warnings.append(f"{name}: unknown audio file type")
+            return name, 44100
+        return name, u32(p, pos + 0x14)
+
+    def plugin(self, r: Record) -> Plugin:
+        p = r.payload
+        return Plugin(
+            slot=u16(p, 6),
+            name=cstr(p[0x78:0x84]),
+            preset=cstr(p[0x0E:0x4E]),
+            vendor=p[0x84:0x88][::-1].decode("latin-1"),
+            data=p,
+        )
+
+    def find_audio(self, name: str) -> str:
+        folder = self.bundle.parent
+        if folder.name == "Project File Backups":
+            folder = folder.parent
+        for root in (self.bundle, folder):
+            if root not in self.disk:
+                # "Undo Data" has folders named after audio files
+                self.disk[root] = {
+                    path.name.lower(): path
+                    for path in root.rglob("*")
+                    if path.is_file()
+                }
+            if name.lower() in self.disk[root]:
+                return str(self.disk[root][name.lower()].resolve())
+        self.warnings.append(f"audio file not found: {name}")
+        return name
+
+    def convert(self) -> Song:
+        song = Song(
+            name=self.bundle.stem,
+            tempos=self.tempos(),
+            meters=self.meters(),
+            markers=self.markers(),
+            warnings=self.warnings,
+        )
+        self.song = song
+        self.paths: dict[int, str] = {}
+        arrange = self.sequences[ARRANGE]
+        tracks = []
+        channels: dict[int, list[Track]] = {}
+        for row in arrange.rows:
+            if len(row) <= 12:
+                continue  # end of list
+            tracks.append(self.track(row))
+            channels.setdefault(u32(row, 8), []).append(tracks[-1])
+        for ev in arrange.events:
+            tracks[u16(ev, 0x14) - 1].items += self.items(ev)
+        for row, track in zip(arrange.rows, tracks):
+            if track.name.startswith("@") and track.items:
+                track.name = track.items[0].name
+            if row[0] == 3:
+                song.master = track
+            else:
+                song.tracks.append(track)
+        self.unroll_loops()
+        self.automation(channels)
+        return song
+
+    def tempos(self) -> list[tuple[int, float]]:
+        points = {
+            u32(ev, 4) - EVENT_ORIGIN: u32(ev, 0x10) / 10000
+            for ev in self.sequences[TEMPO].events
+            if ev[0] == 0x60
+        }
+        return sorted(points.items())
+
+    def meters(self) -> list[tuple[int, int, int]]:
+        points: dict[int, tuple[int, int]] = {}
+        for ev in self.sequences[METER].events:
+            if ev[0] == 0x30:
+                tick = u32(ev, 4) - EVENT_ORIGIN if points else 0
+                points[tick] = (ev[0x0C], 2 ** ev[0x0B])
+        return [(tick, *sig) for tick, sig in sorted(points.items())]
+
+    def markers(self) -> list[tuple[int, str]]:
+        if MARKERS not in self.sequences:
+            return []
+        texts = {
+            r.idx >> 16: r.payload[0x62:].split(b"\0")[0].decode("latin-1")
+            for r in self.records
+            if r.tag == "TxSq"
+        }
+        markers: list[tuple[int, str]] = []
+        for ev in self.sequences[MARKERS].events:
+            if ev[0] == 0x12:
+                name = rtf_text(texts.get(u32(ev, 0x10), ""))
+                name = name.replace("##", str(len(markers) + 1))
+                markers.append((max(0, u32(ev, 4) - EVENT_ORIGIN), name))
+        return markers
+
+    def track(self, row: bytes) -> Track:
+        obj = self.objects.get(u32(row, 8))
+        if obj is None:
+            self.warnings.append("track without mixer channel")
+            return Track(name="@")
+        track = Track(name=pstr(obj, 0x9E))
+        size = u16(obj, 0x9E)
+        tail = obj[0xA0 + size + size % 2 :]
+        if tail[5] != 1:
+            if track.name != "No Output":
+                self.warnings.append(f"{track.name}: external MIDI track")
+            return track
+        ordinal, strip = self.strips[u16(tail, 0) - 1]
+        track.volume = (u32(strip, 0x74) / (UNITY << 24)) ** 2
+        track.pan = panning(strip[0x59])
+        track.mute = bool(strip[0x5A] & 1)
+        track.plugins = sorted(self.plugins.get(ordinal, []), key=lambda p: p.slot)
+        return track
+
+    def items(
+        self, ev: bytes, origin: float = 0, end: float = END
+    ) -> list[MidiItem | AudioItem]:
+        """
+        Convert a region placement. Take folders yield the active take or comp.
+        """
+        tick = origin + u32(ev, 4) - REGION_ORIGIN + u16(ev, 2) / 65536
+        if ev[0] == 0x24:
+            return self.audio_item(ev, tick, end)
+        if ev[0] != 0x20:
+            self.warnings.append(f"unknown region type {ev[0]:#x}")
+            return []
+        seq = self.sequences.get((0x17, u32(ev, 0x20) // 4))
+        if seq is None:
+            self.warnings.append(f"content of a region not found at tick {tick:.0f}")
+            return []
+        if not seq.rows:
+            return [self.midi_item(ev, seq, tick)]
+        items: list[MidiItem | AudioItem] = []
+        for child in seq.events:
+            if not u32(child, 0x0C) & 0x10:
+                items += self.items(child, tick, tick + seq.length)
+        for item in items:
+            item.mute |= bool(u32(ev, 0x0C) & 1)
+        return items
+
+    def loop_length(self, ev: bytes) -> int:
+        if not u32(ev, 0x0C) & 0x200:
+            return 0
+        return u32(ev, 0x1C)
+
+    def midi_item(self, ev: bytes, seq: Sequence, tick: float) -> MidiItem:
+        item = MidiItem(
+            tick=tick,
+            length=seq.length,
+            name=seq.name,
+            mute=bool(u32(ev, 0x0C) & 1),
+            loop=self.loop_length(ev),
+        )
+        dynamics = DYNAMICS.get(ev[0x31])
+        if dynamics is None:
+            self.warnings.append(f"{seq.name}: unknown dynamics setting {ev[0x31]}")
+            dynamics = 1.0
+        for e in seq.events:
+            kind = e[0] & 0xF0
+            pos = u32(e, 4) - EVENT_ORIGIN
+            if pos < 0 or pos >= seq.length:
+                continue
+            if kind == 0x90:
+                velocity = round(e[0x0B] * dynamics) + s8(ev, 0x34)
+                item.notes.append(
+                    Note(
+                        tick=pos,
+                        length=max(1, u32(e, 0x1C)),
+                        channel=e[0] & 0x0F,
+                        pitch=min(127, max(0, e[0x0C] + s8(ev, 0x35))),
+                        velocity=min(127, max(1, velocity)),
+                        mute=bool(e[0x0F] & 0x10),
+                    )
+                )
+            elif kind in (0xA0, 0xB0, 0xC0, 0xD0, 0xE0):
+                item.controls.append((pos, e[0], e[0x0C], e[0x0B]))
+            else:
+                self.warnings.append(f"{seq.name}: event {e[0]:#x} ignored")
+        return item
+
+    def audio_item(
+        self, ev: bytes, tick: float, end: float
+    ) -> list[MidiItem | AudioItem]:
+        index = u32(ev, 0x2C) >> 2
+        region = self.regions.get((index, u32(ev, 0x28)))
+        if region is None:
+            self.warnings.append(f"audio region not found at tick {tick:.0f}")
+            return []
+        name, rate = self.files[index]
+        if index not in self.paths:
+            self.paths[index] = self.find_audio(name)
+        length = u32(region, 0x16) / rate
+        if end != END:
+            limit = self.song.seconds(end) - self.song.seconds(tick)
+            length = min(length, limit)
+        tenths = (ev[0x30] & 0x1F ^ 0x10) - 0x10
+        if s8(ev, 0x32) or s8(ev, 0x35):
+            self.warnings.append(f"{name}: region transposition ignored")
+        item = AudioItem(
+            tick=tick,
+            offset=u32(region, 6) / rate,
+            length=length,
+            name=pstr(region, 0x4A),
+            path=self.paths[index],
+            gain=s8(ev, 0x34) + tenths / 10,
+            fade_in=(u32(ev, 0x4C) & 0xFFFFFF) / 1000,
+            fade_out=(u32(ev, 0x48) & 0xFFFFFF) / 1000,
+            mute=bool(u32(ev, 0x0C) & 1),
+            loop=self.loop_length(ev),
+        )
+        return [item]
+
+    def unroll_loops(self):
+        """
+        Endless loops stop at the next region of the track or at the end of the
+        last region of the song.
+        """
+        song = self.song
+
+        def end(item: MidiItem | AudioItem) -> float:
+            if isinstance(item, MidiItem):
+                return item.tick + item.length
+            return song.ticks(song.seconds(item.tick) + item.length)
+
+        last = max((end(i) for t in song.tracks for i in t.items), default=0)
+        for track in song.tracks:
+            track.items.sort(key=lambda i: i.tick)
+            for i, item in enumerate(track.items):
+                if not item.loop:
+                    continue
+                stops = [n.tick for n in track.items[i + 1 :] if n.tick > item.tick]
+                stop = min(stops, default=max(last, end(item)))
+                item.loop = min(item.loop, stop - item.tick)
+
+    def automation(self, channels: dict[int, list[Track]]):
+        ignored = 0
+        for root in self.sequences.values():
+            for ev in root.events if root.name == "Automation" else []:
+                seq = self.sequences.get((0x17, u32(ev, 0x20) // 4))
+                if ev[0] != 0x20 or seq is None or seq.name != "*Automation":
+                    continue
+                volume, pan = [], []
+                for e in seq.events:
+                    tick = max(0, u32(e, 4) - EVENT_ORIGIN)
+                    if e[0] == 0xB0 and e[0x0C] == 7:
+                        volume.append((tick, (e[0x0B] / UNITY) ** 2))
+                    elif e[0] == 0xB0 and e[0x0C] == 10:
+                        pan.append((tick, panning(e[0x0B])))
+                    else:
+                        ignored += 1
+                tracks = channels.get(u32(ev, 0x10), [])
+                if not tracks and seq.events:
+                    self.warnings.append("automation of a channel without track")
+                for track in tracks:
+                    track.volume_points = volume
+                    track.pan_points = pan
+        if ignored:
+            self.warnings.append(f"{ignored} plugin automation events ignored")
+
+
+def load(path: str | Path) -> Song:
+    """
+    Load the first alternative of a .logicx bundle.
+    """
+    bundle = Path(path)
+    alternatives = sorted(bundle.glob("Alternatives/*/ProjectData"))
+    if not alternatives:
+        raise ValueError(f"{path}: not a Logic song")
+    records = projectdata.parse(alternatives[0].read_bytes())
+    importer = Importer(bundle, records)
+    if len(alternatives) > 1:
+        importer.warnings.append(f"{len(alternatives) - 1} other alternatives ignored")
+    return importer.convert()

@@ -1,7 +1,108 @@
+import struct
+import tempfile
 import unittest
+from pathlib import Path
+from typing import Any
 
-from logic2reaper import rpp
+from logic2reaper import logicx, projectdata, rpp
 from logic2reaper.song import AudioItem, MidiItem, Note, Song, Track
+
+
+def record(tag: str, cls: int, idx: int, payload: bytes, ordinal: int = 0) -> bytes:
+    head = tag[::-1].encode() + struct.pack(
+        "<HHIIHHII", 1, cls, idx, ordinal, 0, 0, 0, 2
+    )
+    return (head + struct.pack("<I", len(payload))).ljust(36, b"\0") + payload
+
+
+def words(*args: bytes) -> bytes:
+    """
+    Build an event list with one bytes object per event.
+    """
+    end = struct.pack("<IIII", 0xF1, projectdata.END, 0, 0)
+    return b"".join(args) + end
+
+
+def event(size: int, **fields: bytes) -> bytes:
+    ev = bytearray(size)
+    for word in range(16, size, 16):
+        ev[word + 7] = 0x80
+    for key, value in fields.items():
+        off = int(key[1:], 16)
+        ev[off : off + len(value)] = value
+    return bytes(ev)
+
+
+def le32(value: int) -> bytes:
+    return struct.pack("<I", value)
+
+
+def sequence(name: str, length: int = 0) -> bytes:
+    p = bytes(0x10) + struct.pack("<H", len(name)) + name.encode()
+    p += bytes(len(name) % 2 + 0x3C)
+    return p + le32(length) + bytes(16)
+
+
+def project() -> bytes:
+    strip = bytearray(0x80)
+    strip[4] = 0x43
+    strip[0x59] = 127
+    strip[0x74:0x78] = le32(45 << 24)
+    obj = bytes(0x9E) + struct.pack("<H", 5) + b"piano\0" + bytes([1, 0, 0, 0, 0, 1])
+    row = bytes(8) + le32(0x58) + bytes(8)
+    placement = event(
+        80,
+        _00=b"\x20",
+        _04=le32(34560 + 3840),
+        _0c=le32(0x200),
+        _14=b"\1",
+        _1c=le32(projectdata.END),
+        _20=le32(5 * 4),
+        _31=b"\6",
+        _35=b"\x02",
+    )
+    note = event(32, _00=b"\x93", _04=le32(38400 + 480), _0b=b"\x50\x3c", _1c=le32(240))
+    outside = event(32, _00=b"\x90", _04=le32(38400 + 960), _0b=b"\x50\x3c")
+    tempo = event(32, _00=b"\x60", _04=le32(38400), _10=le32(600000))
+    faster = event(32, _00=b"\x60", _04=le32(38400 + 3840), _10=le32(1200000))
+    meter = event(80, _00=b"\x30", _0b=b"\2\3")
+    body = (
+        record("MSeq", 3, 0, sequence("tempo"))
+        + record("EvSq", 3, 0, words(tempo, faster))
+        + record("MSeq", 1, 0, sequence("meter"))
+        + record("EvSq", 1, 0, words(meter))
+        + record("AuCO", 14, logicx.MIXER, bytes(strip))
+        + record("Envi", 20, 0x58 << 16, obj)
+        + record("MSeq", 0x17, 1 << 18, sequence("song"))
+        + record("Trak", 0x17, 1 << 18, row)
+        + record("EvSq", 0x17, 1 << 18, words(placement))
+        + record("MSeq", 0x17, 5 << 18, sequence("riff", 960))
+        + record("EvSq", 0x17, 5 << 18, words(note, outside))
+    )
+    return projectdata.MAGIC + bytes(12) + le32(len(body)) + bytes(4) + body
+
+
+class LogicxTest(unittest.TestCase):
+    def test_import(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            alt = Path(tmp, "a.logicx/Alternatives/000")
+            alt.mkdir(parents=True)
+            (alt / "ProjectData").write_bytes(project())
+            song = logicx.load(Path(tmp, "a.logicx"))
+        self.assertEqual(song.warnings, [])
+        self.assertEqual(song.tempos, [(0, 60.0), (3840, 120.0)])
+        self.assertEqual(song.meters, [(0, 3, 4)])
+        (track,) = song.tracks
+        self.assertEqual((track.name, track.volume, track.pan), ("piano", 0.25, 1.0))
+        (item,) = track.items
+        assert isinstance(item, MidiItem)
+        self.assertEqual((item.name, item.tick, item.length), ("riff", 3840, 960))
+        self.assertEqual(item.loop, 960)
+        self.assertEqual(item.notes, [Note(480, 240, 3, 62, 80)])
+
+    def test_truncated(self):
+        with self.assertRaises(ValueError):
+            projectdata.parse(project()[:-4])
 
 
 class RppTest(unittest.TestCase):
