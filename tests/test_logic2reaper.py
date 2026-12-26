@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from logic2reaper import logicx, projectdata, rpp
+from logic2reaper import legacy, logicx, projectdata, rpp
 from logic2reaper.song import AudioItem, MidiItem, Note, Song, Track
 
 
@@ -80,6 +80,111 @@ def project() -> bytes:
         + record("EvSq", 0x17, 5 << 18, words(note, outside))
     )
     return projectdata.MAGIC + bytes(12) + le32(len(body)) + bytes(4) + body
+
+
+def legacy_project(order: str) -> bytes:
+    """
+    Same song as project(), in the older format.
+    """
+
+    def struct_(size: int, **fields: tuple[str, int]) -> bytearray:
+        data = bytearray(size)
+        for key, (fmt, value) in fields.items():
+            struct.pack_into(order + fmt, data, int(key[1:], 16), value)
+        return data
+
+    def swap(evs: bytes) -> bytes:
+        if order == "<":
+            return evs
+        return b"".join(evs[i : i + 8][::-1] for i in range(0, len(evs), 8))
+
+    def seq(
+        name: bytes,
+        evs: list[bytes],
+        rows: bytes = b"",
+        length: int = 0,
+        row: int = 0,
+        parent: int = 0,
+        pos: int = 0,
+    ) -> bytes:
+        head = struct_(
+            814,
+            _00=("H", 814 + len(rows)),
+            _254=("I", length),
+            _2ec=("h", row),
+            _2f0=("I", parent),
+            _2f8=("i", pos),
+        )
+        head[0x10 : 0x10 + len(name)] = name
+        return bytes(head) + rows + swap(words(*evs))
+
+    placement = event(
+        64,
+        _00=b"\x20",
+        _04=le32(34560 + 3840),
+        _0c=le32(0x200),
+        _14=b"\1",
+        _1c=le32(projectdata.END),
+        _20=le32(5 * 4),
+        _31=b"\6",
+        _35=b"\x02",
+    )
+    note = event(32, _00=b"\x93", _04=le32(38400 + 480), _0b=b"\x50\x3c", _1c=le32(240))
+    tempo = event(32, _00=b"\x60", _04=le32(38400), _10=le32(600000))
+    meter = event(80, _00=b"\x30", _0b=b"\2\3")
+    row = struct_(60, _08=("I", 0x58))
+    row[0] = 1
+    obj = struct_(
+        0x3BA,
+        _00=("H", 0x3BA),
+        _02=("H", 0x4040),
+        _10=("I", 0x58),
+        _72=("H", 0x3BA),
+        _29e=("H", 1),
+    )
+    obj[0x74:0x7A] = b" piano"
+    obj[0x2A3] = 1
+    strip = struct_(
+        168,
+        _00=("I", 168),
+        _04=("H", 0x43),
+        _0a=("H", 0x1235),
+        _74=("I", 45 << 24),
+    )
+    strip[0x59] = 127
+    magic = b"\x23\x47\xc0\xab" if order == "<" else b"\xab\xc0\x47\x13"
+    return b"".join(
+        (
+            magic + struct.pack(order + "H", 0x05DB) + bytes(18),
+            seq(b"tempo", [tempo]),
+            seq(b"meter", [meter]),
+            seq(b"old", [placement], bytes(row) * 2, row=-1, parent=4),
+            obj,
+            strip,
+            # positions in sequences are relative to the start of the song
+            seq(b"riff", [note], length=960, row=-1, parent=4, pos=7680),
+            seq(b"song", [placement], bytes(row), row=-1, parent=4),
+        )
+    )
+
+
+class LegacyTest(unittest.TestCase):
+    def test_import(self):
+        for order in "<>":
+            with self.subTest(order=order):
+                records = legacy.parse(legacy_project(order))
+                song = logicx.Importer("a.logic", records).convert()
+                self.assertEqual(song.warnings, [])
+                self.assertEqual(song.tempos, [(0, 60.0)])
+                self.assertEqual(song.meters, [(0, 3, 4)])
+                (track,) = song.tracks
+                self.assertEqual(
+                    (track.name, track.volume, track.pan), ("piano", 0.25, 1.0)
+                )
+                (item,) = track.items
+                assert isinstance(item, MidiItem)
+                self.assertEqual((item.name, item.tick), ("riff", 3840))
+                self.assertEqual(item.notes, [Note(480, 240, 3, 62, 80)])
 
 
 class LogicxTest(unittest.TestCase):

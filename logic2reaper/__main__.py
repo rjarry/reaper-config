@@ -1,5 +1,5 @@
 """
-Convert Logic songs (.logicx) to REAPER projects (.rpp).
+Convert Logic songs (.logicx, .logic) to REAPER projects (.rpp).
 """
 
 import argparse

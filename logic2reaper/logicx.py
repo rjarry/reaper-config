@@ -5,7 +5,7 @@ Convert the records of a Logic Pro X song into the neutral song model.
 import re
 from pathlib import Path
 
-from . import projectdata
+from . import legacy, projectdata
 from .projectdata import (
     END,
     EVENT_ORIGIN,
@@ -361,13 +361,17 @@ class Importer:
 
 def load(path: str | Path) -> Song:
     """
-    Load the first alternative of a .logicx bundle.
+    Load the first alternative of a .logicx bundle or a .logic bundle.
     """
     bundle = Path(path)
     alternatives = sorted(bundle.glob("Alternatives/*/ProjectData"))
-    if not alternatives:
+    documents = sorted(bundle.glob("**/documentData"))
+    if alternatives:
+        records = projectdata.parse(alternatives[0].read_bytes())
+    elif documents:
+        records = legacy.parse(documents[0].read_bytes())
+    else:
         raise ValueError(f"{path}: not a Logic song")
-    records = projectdata.parse(alternatives[0].read_bytes())
     importer = Importer(bundle, records)
     if len(alternatives) > 1:
         importer.warnings.append(f"{len(alternatives) - 1} other alternatives ignored")
