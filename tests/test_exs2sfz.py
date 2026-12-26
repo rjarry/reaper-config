@@ -3,9 +3,11 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from logic2reaper import exs, exs2sfz, rpp, sfz
 from logic2reaper.song import Plugin, Song, Track
+from logic2reaper.substitutes import PIANO
 
 
 def block(order: str, kind: int, name: bytes, payload: bytes, flag: int = 0) -> bytes:
@@ -143,24 +145,26 @@ class Exs2SfzTest(unittest.TestCase):
             # the value of the instrument
             self.assertIn("amp_velcurve_1=0.1 ", Path(a).read_text())
 
-    def test_fit(self):
-        zones = exs.parse(instrument("<")).zones  # keys 42 and 60
-        fitted = exs2sfz.fit(zones, 20, 127)
-        self.assertEqual([z.keys for z in fitted], [(20, 42), (60, 127)])
-        fitted = exs2sfz.fit(zones, 0, 50)
-        self.assertEqual([z.keys for z in fitted], [(0, 42)])
-
     def test_substitute(self):
         with tempfile.TemporaryDirectory() as t:
             tmp = Path(t).resolve()
             (tmp / "hat.wav").touch()
             (tmp / "MUSICMAN 1.exs").write_bytes(instrument("<"))
             files = exs2sfz.index([t])
-            text, warnings = exs2sfz.convert_plugin("Attitude Bass.exs", {}, tmp, files)
-            self.assertIn("lokey=0 hikey=42", text)
+            out = tmp / "out.sfz"
+            path, warnings = exs2sfz.convert_plugin("Attitude Bass.exs", {}, out, files)
+            self.assertEqual(path, str(out))
+            self.assertIn("hat.wav", out.read_text())
             self.assertEqual(warnings, ["replaced by MUSICMAN 1.exs"])
-            with self.assertRaises(ValueError):
-                exs2sfz.convert_plugin("Steinway Piano.exs", {}, tmp, files)
+
+            with mock.patch.object(exs2sfz, "LIBRARIES", tmp):
+                piano = tmp / PIANO
+                with self.assertRaises(ValueError):
+                    exs2sfz.convert_plugin("Steinway Piano.exs", {}, out, files)
+                piano.parent.mkdir(parents=True)
+                piano.touch()
+                path, _ = exs2sfz.convert_plugin("Steinway Piano.exs", {}, out, files)
+                self.assertEqual(path, str(piano))
 
     def test_old_group(self):
         # bytes 3 and 4 are swapped in old files

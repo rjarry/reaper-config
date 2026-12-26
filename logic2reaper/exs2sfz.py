@@ -8,12 +8,11 @@ import re
 import sys
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import replace
 from pathlib import Path
 
 from . import exs, sfz
 from .song import Song
-from .substitutes import SUBSTITUTES
+from .substitutes import LIBRARIES, SUBSTITUTES
 
 # Instruments which sound the same in all songs, whatever their settings.
 SAME_IN_ALL_SONGS = {"drumkit diabeteman.exs"}
@@ -55,22 +54,6 @@ def find(sample: exs.Sample, files: dict[str, list[str]], source: Path) -> str |
     )
 
 
-def fit(zones: list[exs.Zone], low: int, high: int) -> list[exs.Zone]:
-    """
-    Limit zones to a range of keys. The first and last ones are extended if they
-    do not reach its ends.
-    """
-    first = min(z.keys[0] for z in zones)
-    last = max(z.keys[1] for z in zones)
-    fitted = []
-    for z in zones:
-        start = low if z.keys[0] == first else max(low, z.keys[0])
-        end = high if z.keys[1] == last else min(high, z.keys[1])
-        if start <= end:
-            fitted.append(replace(z, keys=(start, end)))
-    return fitted
-
-
 def convert(
     instrument: exs.Instrument, source: Path, folder: Path, files: dict[str, list[str]]
 ) -> tuple[str, list[str]]:
@@ -99,31 +82,33 @@ def write(output: Path, text: str):
 
 
 def convert_plugin(
-    name: str, params: dict[int, int], folder: Path, files: dict[str, list[str]]
+    name: str, params: dict[int, int], output: Path, files: dict[str, list[str]]
 ) -> tuple[str, list[str]]:
     """
     Convert the instrument of a song. The parameters of the song replace the ones
-    of the instrument.
+    of the instrument. Return the path of the SFZ file, which is not the output
+    for instruments replaced by one of a library, and a list of warnings.
     """
-    if name.lower() in files:
-        source = Path(files[name.lower()][0])
-        instrument = exs.parse(source.read_bytes())
-        instrument.params |= params
-        return convert(instrument, source, folder, files)
-    parts = SUBSTITUTES.get(name.lower(), [])
-    if not parts or any(part.lower() not in files for part, _ in parts):
-        raise ValueError("instrument not found")
-    texts = []
-    warnings = ["replaced by " + ", ".join(part for part, _ in parts)]
-    ends = [key - 1 for _, key in parts[1:]] + [127]
-    for (part, low), high in zip(parts, ends):
-        source = Path(files[part.lower()][0])
-        instrument = exs.parse(source.read_bytes())
-        instrument.zones = fit(instrument.zones, low, high)
-        text, extra = convert(instrument, source, folder, files)
-        texts.append(text)
-        warnings += extra
-    return "\n".join(texts), warnings
+    warnings = []
+    if name.lower() not in files:
+        if name.lower() not in SUBSTITUTES:
+            raise ValueError("instrument not found")
+        name, params = SUBSTITUTES[name.lower()], {}
+        library = LIBRARIES / name
+        warnings.append(f"replaced by {library.name}")
+        if library.suffix == ".sfz":
+            if not library.exists():
+                raise ValueError(f'{library} not found, run "make install"')
+            return str(library), warnings
+        if name.lower() not in files:
+            raise ValueError(f"{name} not found")
+    source = Path(files[name.lower()][0])
+    instrument = exs.parse(source.read_bytes())
+    instrument.params |= params
+    text, extra = convert(instrument, source, output.parent, files)
+    output.parent.mkdir(exist_ok=True)
+    write(output, text)
+    return str(output.resolve()), warnings + extra
 
 
 def convert_song(song: Song, folder: Path, files: dict[str, list[str]]):
@@ -144,19 +129,15 @@ def convert_song(song: Song, folder: Path, files: dict[str, list[str]]):
             key = name, frozenset(params.items())
             if key not in done:
                 done[key] = ""
-                try:
-                    text, warnings = convert_plugin(name, params, folder, files)
-                except ValueError as e:
-                    song.warnings.append(f"{name}: {e}")
-                    continue
-                song.warnings += [f"{name}: {w}" for w in warnings]
                 stem = name.removesuffix(".exs").replace("/", "_")
                 number = sum(other == name for other, _ in done)
                 suffix = f" {number}" if number > 1 else ""
                 output = folder / f"{stem}{suffix}.sfz"
-                folder.mkdir(exist_ok=True)
-                write(output, text)
-                done[key] = str(output.resolve())
+                try:
+                    done[key], warnings = convert_plugin(name, params, output, files)
+                except ValueError as e:
+                    warnings = [str(e)]
+                song.warnings += [f"{name}: {w}" for w in warnings]
             track.sfz = done[key]
 
 

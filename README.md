@@ -28,6 +28,14 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
   [js_ReaScriptAPI](https://github.com/juliansader/ReaExtensions) extensions are
   downloaded (x86_64 only) and their checksum is verified.
 
+It also downloads two free sample libraries to `~/.local/share/sfz` (2 GB, only
+the first time), which replace instruments of the Logic library:
+
+- [Accurate-Salamander](https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/)
+  (CC-BY), a grand piano
+- [Sonatina Symphonic Orchestra](https://github.com/peastman/sso) (CC Sampling
+  Plus 1.0), for strings, trumpets and choir
+
 REAPER itself is not installed.
 
 ## Converting Logic songs
@@ -70,9 +78,9 @@ They are specific to the song, which has its own instrument settings (ignored fo
 `DrumKIT Diabeteman`, which is the same in all songs). The project
 refers to them with absolute paths: convert the song again instead of moving it.
 
-Instruments of the Logic library are replaced by the closest ones I have, listed
-in `logic2reaper/substitutes.py`. A warning is printed for each of them, and for
-instruments which are not found.
+Instruments of the Logic library are replaced by the closest ones I have or by
+the free libraries of `make install`, see `logic2reaper/substitutes.py`. A
+warning is printed for each of them, and for instruments which are not found.
 
 ## Converting EXS24 instruments
 

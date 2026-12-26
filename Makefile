@@ -3,11 +3,19 @@ PLUGINS = $(REAPER_DIR)/UserPlugins
 THEMES = $(REAPER_DIR)/ColorThemes
 SWS = $(PLUGINS)/reaper_sws-x86_64.so
 JS = $(PLUGINS)/reaper_js_ReaScriptAPI64.so
+SFZ = $(HOME)/.local/share/sfz
+PIANO = $(SFZ)/AccurateSalamander
+SSO = $(SFZ)/SonatinaSymphonicOrchestra
 
 $(SWS): url = https://github.com/reaper-oss/sws/releases/download/v2.14.0.7/reaper_sws-x86_64.so
 $(SWS): sha256 = 4cf0629aeeff346c1ed9a355ce826febfacf9775bd6f49f09b1b4f9f053b8644
 $(JS): url = https://raw.githubusercontent.com/juliansader/ReaExtensions/master/js_ReaScriptAPI/v1.310/reaper_js_ReaScriptAPI64.so
 $(JS): sha256 = 5b06fd605ebcfed82cea39dabec180fa9905edc58a0d08c629d0672eba5f49ae
+# official mirror, linked from https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/
+$(PIANO): url = https://archive.org/download/httpswww.ir.isas.jaxa.jpcyamauchaccuratesalamander/AccurateSalamanderGrandPianoV6.3a_48khz24bit_flac.zip
+$(PIANO): sha256 = 06cce9a0056e4deb48f1b2af64b5104717090340c40dde75c7257c42aedceb00
+$(SSO): url = https://github.com/peastman/sso/archive/refs/tags/v4.0.zip
+$(SSO): sha256 = 5583e19482b0852ca735c6270a8a6106ad0eda29e9cff0292aec1355f8f69564
 
 .PHONY: all
 all:
@@ -20,7 +28,7 @@ check-closed:
 
 # The key map is a symlink: changes made in the REAPER action list end up here.
 .PHONY: install
-install: check-closed $(SWS) $(JS)
+install: check-closed $(SWS) $(JS) $(PIANO) $(SSO)
 	python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
 	python3 -B config/theme.py config/theme.ini $(THEMES)/Default_7.0.ReaperThemeZip \
 		$(THEMES)/Logic.ReaperThemeZip
@@ -33,6 +41,14 @@ $(SWS) $(JS): | check-closed
 	curl -fL -o $@.tmp $(url)
 	echo "$(sha256)  $@.tmp" | sha256sum -c
 	mv $@.tmp $@
+
+$(PIANO) $(SSO): | check-closed
+	mkdir -p $(@D)
+	curl -fL --retry 5 -o $@.zip $(url)
+	echo "$(sha256)  $@.zip" | sha256sum -c
+	unzip -qo $@.zip -d $@.tmp
+	mv $@.tmp $@
+	rm $@.zip
 
 .PHONY: test
 test:

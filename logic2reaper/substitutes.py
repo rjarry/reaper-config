@@ -1,23 +1,25 @@
 """
-Replacements for the EXS24 instruments of the Logic library, taken from my own
-ones. Lower case name: list of instruments and the first key they play.
+Replacements for the EXS24 instruments of the Logic library, by lower case name:
+my own instruments (.exs) or files of the free libraries downloaded by "make
+install" (.sfz).
 """
 
-STRINGS = [
-    ("SUS Basses.exs", 0),
-    ("SUS Cellos.exs", 41),
-    ("SUS Violas.exs", 55),
-    ("SUS Violins.exs", 64),
-]
-PIANO = [("Celesta.exs", 0)]  # not a good match, but there is no piano
+from pathlib import Path
 
+LIBRARIES = Path.home() / ".local/share/sfz"
+
+PIANO = "AccurateSalamander/sfz_daw/Accurate-SalamanderGrandPiano_flat.Recommended.sfz"
+SSO = "SonatinaSymphonicOrchestra/sso-4.0/Sonatina Symphonic Orchestra"
+
+# The "Notation" files of SSO follow the velocity of the notes. The other ones
+# ignore it and need the modulation wheel instead.
 SUBSTITUTES = {
-    "attitude bass.exs": [("MUSICMAN 1.exs", 0)],
-    "church choir.exs": STRINGS,
-    "classical acoustic guitar.exs": [("PIZZ Cellos.exs", 0)],
-    "kit genista-sonor-brass": [("DrumKIT Genista-Sonor-Brass.exs", 0)],
+    "attitude bass.exs": "MUSICMAN 1.exs",
+    "church choir.exs": f"{SSO}/Chorus - Notation/Mixed Chorus.sfz",
+    "classical acoustic guitar.exs": "PIZZ Cellos.exs",
+    "kit genista-sonor-brass": "DrumKIT Genista-Sonor-Brass.exs",
     "steinway piano.exs": PIANO,
-    "string ensemble.exs": STRINGS,
-    "trumpet section.exs": [("SUS Violins.exs", 0)],
+    "string ensemble.exs": f"{SSO}/Strings - Notation/All Strings Sustain.sfz",
+    "trumpet section.exs": f"{SSO}/Brass - Notation/Trumpets Sustain (looped).sfz",
     "yamaha grand piano.exs": PIANO,
 }
