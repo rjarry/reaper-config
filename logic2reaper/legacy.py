@@ -122,7 +122,14 @@ class Legacy:
         offset, end, rows, words = seq
         name = self.name(offset + 0x10, self.version == UTF16_NAMES)
         payload = bytes(0x10) + struct.pack("<H", len(name)) + name
-        payload += bytes(len(name) % 2 + 0x3C)
+        # The first colors are the ones of the second row in Logic Pro X, in
+        # reverse order. Zero is the default color.
+        color = self.get("H", offset + 0x220) >> 8
+        if 1 <= color <= 24:
+            color = 49 - color
+        elif color != 127:
+            color = 0
+        payload += bytes(len(name) % 2 + 9) + bytes([color]) + bytes(0x3C - 10)
         payload += struct.pack("<I", self.get("I", offset + 0x254))
         idx = number << 18
         self.add("MSeq", idx, payload, cls)

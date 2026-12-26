@@ -4,6 +4,8 @@ REAPER project writer.
 
 from .song import TICKS, AudioItem, MidiItem, Song, Track
 
+CUSTOM = 0x1000000  # flag of custom colors
+
 
 def quote(s: str) -> str:
     for q in "\"'`":
@@ -71,6 +73,7 @@ def write_item(song: Song, item: MidiItem | AudioItem) -> list[str]:
         f"NAME {quote(item.name)}",
         f"VOLPAN 1 0 {10 ** (gain / 20):.8f} -1",
         f"SOFFS {offset:.12f}",
+        *([] if item.color is None else [f"COLOR {CUSTOM | item.color} B"]),
         *source,
         ">",
     ]
@@ -83,6 +86,10 @@ def write_track(song: Song, track: Track) -> list[str]:
         f"VOLPAN {track.volume:.8f} {track.pan:.6f} -1 -1 1",
         f"MUTESOLO {int(track.mute)} 0 0",
     ]
+    if track.color is not None:
+        # unlike items, tracks have the red in the lowest byte
+        bgr = int.from_bytes(track.color.to_bytes(3, "little"), "big")
+        lines.append(f"PEAKCOL {CUSTOM | bgr}")
     for tag, points, sign in (
         ("VOLENV2", track.volume_points, 1),
         ("PANENV2", track.pan_points, -1),  # REAPER envelopes have left at +1

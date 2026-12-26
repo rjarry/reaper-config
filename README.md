@@ -45,7 +45,8 @@ track are printed on the standard error.
 
 Converted: tracks, volume, pan, mute, MIDI and audio regions, loops, take
 folders (active take only), fades, tempo and time signature changes, markers,
-volume and pan automation.
+volume and pan automation, colors of the MIDI regions. Audio regions have the
+default blue of Logic and tracks have the main color of their regions.
 
 Not converted yet:
 

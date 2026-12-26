@@ -37,9 +37,9 @@ def le32(value: int) -> bytes:
     return struct.pack("<I", value)
 
 
-def sequence(name: str, length: int = 0) -> bytes:
+def sequence(name: str, length: int = 0, color: int = 0) -> bytes:
     p = bytes(0x10) + struct.pack("<H", len(name)) + name.encode()
-    p += bytes(len(name) % 2 + 0x3C)
+    p += bytes(len(name) % 2 + 9) + bytes([color]) + bytes(0x3C - 10)
     return p + le32(length) + bytes(16)
 
 
@@ -76,7 +76,7 @@ def project() -> bytes:
         + record("MSeq", 0x17, 1 << 18, sequence("song"))
         + record("Trak", 0x17, 1 << 18, row)
         + record("EvSq", 0x17, 1 << 18, words(placement))
-        + record("MSeq", 0x17, 5 << 18, sequence("riff", 960))
+        + record("MSeq", 0x17, 5 << 18, sequence("riff", 960, 25))
         + record("EvSq", 0x17, 5 << 18, words(note, outside))
     )
     return projectdata.MAGIC + bytes(12) + le32(len(body)) + bytes(4) + body
@@ -106,10 +106,12 @@ def legacy_project(order: str) -> bytes:
         row: int = 0,
         parent: int = 0,
         pos: int = 0,
+        color: int = 0,
     ) -> bytes:
         head = struct_(
             814,
             _00=("H", 814 + len(rows)),
+            _220=("H", color << 8),
             _254=("I", length),
             _2ec=("h", row),
             _2f0=("I", parent),
@@ -162,7 +164,7 @@ def legacy_project(order: str) -> bytes:
             obj,
             strip,
             # positions in sequences are relative to the start of the song
-            seq(b"riff", [note], length=960, row=-1, parent=4, pos=7680),
+            seq(b"riff", [note], length=960, row=-1, parent=4, pos=7680, color=24),
             seq(b"song", [placement], bytes(row), row=-1, parent=4),
         )
     )
@@ -184,6 +186,7 @@ class LegacyTest(unittest.TestCase):
                 (item,) = track.items
                 assert isinstance(item, MidiItem)
                 self.assertEqual((item.name, item.tick), ("riff", 3840))
+                self.assertEqual((item.color, track.color), (0x852F16, 0x852F16))
                 self.assertEqual(item.notes, [Note(480, 240, 3, 62, 80)])
 
 
@@ -203,6 +206,7 @@ class LogicxTest(unittest.TestCase):
         assert isinstance(item, MidiItem)
         self.assertEqual((item.name, item.tick, item.length), ("riff", 3840, 960))
         self.assertEqual(item.loop, 960)
+        self.assertEqual((item.color, track.color), (0x852F16, 0x852F16))
         self.assertEqual(item.notes, [Note(480, 240, 3, 62, 80)])
 
     def test_truncated(self):
@@ -212,10 +216,12 @@ class LogicxTest(unittest.TestCase):
 
 class RppTest(unittest.TestCase):
     def test_write(self):
-        midi = MidiItem(3840, 960, 'a "b"', [Note(480, 960, 0, 60, 80, mute=True)])
+        midi = MidiItem(
+            3840, 960, 'a "b"', [Note(480, 960, 0, 60, 80, mute=True)], color=0x123456
+        )
         audio = AudioItem(0, 0.5, 2.0, "x", "/x.wav", gain=-20)
         song = Song("s", [(0, 60.0), (3840, 120.0)], [(0, 3, 4)])
-        song.tracks.append(Track("t", items=[audio, midi]))
+        song.tracks.append(Track("t", items=[audio, midi], color=0x123456))
         lines = rpp.write(song).splitlines()
         self.assertEqual(lines.count(">"), sum(line[0] == "<" for line in lines))
         for line in (
@@ -225,6 +231,8 @@ class RppTest(unittest.TestCase):
             "Em 480 90 3c 50",
             "Em 960 80 3c 00",
             "SOFFS 0.500000000000",
+            "COLOR 17970262 B",
+            "PEAKCOL 22426642",
             "VOLPAN 1 0 0.10000000 -1",
             "PT 4.000000000000 120.0000000000 1",
         ):

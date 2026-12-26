@@ -3,9 +3,10 @@ Convert the records of a Logic Pro X song into the neutral song model.
 """
 
 import re
+from collections import Counter
 from pathlib import Path
 
-from . import legacy, projectdata
+from . import legacy, palette, projectdata
 from .projectdata import (
     END,
     EVENT_ORIGIN,
@@ -34,7 +35,9 @@ class Sequence:
         self.header = header.payload
         self.name = pstr(self.header, 0x10)
         size = u16(self.header, 0x10)
-        self.length = u32(self.header, 0x12 + size + size % 2 + 0x3C)
+        tail = self.header[0x12 + size + size % 2 :]
+        self.color = palette.region_color(tail[9])
+        self.length = u32(tail, 0x3C)
         self.rows: list[bytes] = []
         self.events: list[bytes] = []
 
@@ -154,6 +157,10 @@ class Importer:
         for row, track in zip(arrange.rows, tracks):
             if track.name.startswith("@") and track.items:
                 track.name = track.items[0].name
+            # Tracks have their own color but it is almost never set
+            colors = Counter(item.color for item in track.items)
+            if colors:
+                track.color = colors.most_common(1)[0][0]
             if row[0] == 3:
                 song.master = track
             else:
@@ -251,6 +258,7 @@ class Importer:
             name=seq.name,
             mute=bool(u32(ev, 0x0C) & 1),
             loop=self.loop_length(ev),
+            color=seq.color,
         )
         dynamics = DYNAMICS.get(ev[0x31])
         if dynamics is None:
@@ -308,6 +316,7 @@ class Importer:
             fade_out=(u32(ev, 0x48) & 0xFFFFFF) / 1000,
             mute=bool(u32(ev, 0x0C) & 1),
             loop=self.loop_length(ev),
+            color=palette.AUDIO,
         )
         return [item]
 

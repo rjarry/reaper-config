@@ -28,6 +28,7 @@ class MidiItem:
     controls: list[tuple[int, int, int, int]] = field(default_factory=list)
     mute: bool = False
     loop: float = 0  # total length with loops, 0 if not looped
+    color: int | None = None  # RGB
 
 
 @dataclass
@@ -42,6 +43,7 @@ class AudioItem:
     fade_out: float = 0.0  # seconds
     mute: bool = False
     loop: float = 0
+    color: int | None = None
 
 
 @dataclass
@@ -65,6 +67,7 @@ class Track:
     pan_points: list[tuple[int, float]] = field(default_factory=list)
     plugins: list[Plugin] = field(default_factory=list)
     items: list[MidiItem | AudioItem] = field(default_factory=list)
+    color: int | None = None
 
 
 @dataclass
