@@ -55,7 +55,7 @@ def unfairboy(params: dict[str, float]) -> Effect:
     }
     return vst3(
         "Unfairboy 067 (Unfairboy Audio)",
-        '"Unfairboy 067.vst3"',
+        "Unfairboy-067.vst3",
         1605975059,
         "ABCDEF019182FAEB54776D75546D7531",
         state("TwinMuState", params),

@@ -190,13 +190,25 @@ glide, unison, random selection, conditional groups and the modulation matrix
   instruments, replaces EXS24
 - [septima](https://github.com/chmaha/septima), an algorithmic reverb, replaces
   the ones of Logic
+- [dusk-audio-plugins](https://github.com/dusk-audio/dusk-audio-plugins):
+  Multi-Comp, a compressor that replaces most of the ones of Logic, Waves and
+  UAD, and also 4K EQ 2, DuskVerb 2, Multi-Comp 2 (not used by the converted
+  songs), Multi-Q, Spectrum Analyzer, Sunset Circuits (a synthesizer), Tape Echo
+  2 and TapeMachine 2
+- [unfairboy-067](https://github.com/mfabbrj/unfairboy-067), a vari-mu
+  compressor, replaces MJUC jr. and the UAD Fairchild
+- [apurrr2500](https://github.com/SpeakingColors/Apurrr2500), a bus compressor
+  modeled after the API 2500
+- [pulteqfx](https://github.com/BurningTreeC/pulteqfx), an equalizer modeled
+  after the Pultec ones
 
 To install them from
 [COPR](https://copr.fedorainfracloud.org/coprs/rjarry/audio-utils/):
 
 ```
 sudo dnf copr enable rjarry/audio-utils
-sudo dnf install septima sfizz-ui
+sudo dnf install apurrr2500 dusk-audio-plugins pulteqfx septima sfizz-ui \
+  unfairboy-067
 ```
 
 To work on the packages, from the `rpm` folder:
@@ -210,9 +222,21 @@ To work on the packages, from the `rpm` folder:
 Add `pkg=septima` to work on a single package.
 
 COPR builds have no network access, so `vendor.sh` stores the dependencies of
-sfizz-ui in a tarball. To update, change `commit` and `date` in
-`sfizz-ui.spec`. For septima, change `Version`, and `juce_commit` to the commit of
-its `libs/JUCE` submodule. To rebuild the same version, increase `Release`.
+sfizz-ui in a tarball, and `vendor-crates.sh` the ones of pulteqfx, which needs
+`cargo`. The plugins made with JUCE each contain the version that their authors use.
+
+To update, change `Version`, or `commit` and `date`, in the spec. Then check the
+version of the bundled sources:
+
+- septima: `juce_commit` is the commit of its `libs/JUCE` submodule
+- apurrr2500 and unfairboy-067: `juce_version` is in their `CMakeLists.txt`
+- dusk-audio-plugins: `juce_version` is in `.github/workflows/build.yml`, and
+  `daf_commit` is the last commit of
+  [DAF](https://github.com/dusk-audio/DAF) at that date
+- pulteqfx: `skia_version` is in the metadata of the `skia-bindings` crate, and
+  `wuffs_commit` in the `DEPS` file of Skia
+
+To rebuild the same version, increase `Release`.
 
 ## Tests
 

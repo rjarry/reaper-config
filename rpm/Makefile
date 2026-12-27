@@ -2,6 +2,8 @@
 pkg = $(patsubst %.spec,%,$(wildcard *.spec))
 commit := $(shell sed -n 's/^%global commit //p' sfizz-ui.spec)
 vendor = sfizz-ui-vendor-$(commit).tar.xz
+pulteqfx := $(shell sed -n 's/^Version: *//p' pulteqfx.spec)
+crates = pulteqfx-crates-$(pulteqfx).tar.xz
 chroots = fedora-44-x86_64 fedora-45-x86_64 fedora-rawhide-x86_64
 copr = audio-utils
 
@@ -21,6 +23,12 @@ srpm-sfizz-ui: $(vendor)
 $(vendor): vendor.sh
 	spectool -g sfizz-ui.spec
 	./vendor.sh sfizz-ui-$(commit).tar.gz $@
+
+srpm-pulteqfx: $(crates)
+
+$(crates): vendor-crates.sh
+	spectool -g pulteqfx.spec
+	./vendor-crates.sh pulteqfx-$(pulteqfx).tar.gz $@
 
 .PHONY: mock
 mock: $(chroots:%=mock-%)
