@@ -101,6 +101,11 @@ def write_effect(effect: Effect) -> list[str]:
         values = [f"{v:.6g}" for v in effect.sliders]
         values += ["-"] * (64 - len(values))
         return ["BYPASS 0 0 0", f'<JS {effect.file} ""', " ".join(values), ">"]
+    if effect.name.startswith("LV2"):
+        text = effect.state.decode().replace("\n", "\nn|")
+        lines = [f'<LV2 "{effect.name}" {effect.file} ""', "<STATE"]
+        lines += [f"<S {effect.file}#state 3", *f" |{text}".split("\n")]
+        return ["BYPASS 0 0 0", *lines, ">", ">", ">"]
     head = struct.pack("<2I", effect.plugin_id, 0xFEED5EEE)
     head += pins(effect.inputs) + pins(2)
     head += struct.pack("<3I", len(effect.state), effect.chunk, effect.flags)

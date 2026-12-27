@@ -143,6 +143,11 @@ ES2 becomes Surge XT too. Its manual documents the depths of the modulations, bu
 detuning of doubled notes is an estimate. The Digiwaves become triangles. The distortion
 and the modulations that Surge XT cannot do are reported and not converted.
 
+The EVB3 organ becomes setBfree. The drawbars, scanner vibrato, volume and rotor speed
+are converted, as well as the harmonic of the percussion. Its level and decay, the
+distortion, reverb, equalizer and morphing are not. All notes go to the upper manual,
+the ones above its 5 octaves are lowered.
+
 Songs do not seem to tell which plugins are bypassed: disable the effects that you
 do not want.
 

@@ -4,8 +4,8 @@ Replace the effects and the instruments of Logic with other plugins.
 
 import struct
 
-from . import amps, cockos, compressors, es2, pianos, septima, synths
-from .song import Effect, Plugin, Song
+from . import amps, cockos, compressors, es2, organs, pianos, septima, synths
+from .song import Effect, MidiItem, Plugin, Song, Track
 
 
 def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
@@ -32,7 +32,22 @@ def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
             return synths.efm1(plugin, warnings)
         case "ES2":
             return es2.es2(plugin, warnings)
+        case "EVB3":
+            return organs.evb3(plugin, warnings)
     return compressors.convert(plugin, warnings)
+
+
+def upper_manual(track: Track, warnings: list[str]):
+    """
+    setBfree has one manual per channel, and Logic plays the upper one with any of them.
+    It has 5 octaves, fold the notes that are above.
+    """
+    for item in track.items:
+        for note in item.notes if isinstance(item, MidiItem) else ():
+            note.channel = 0
+            if note.pitch > 96:
+                warnings.append(f"note {note.pitch} too high for setBfree, lowered")
+                note.pitch = 85 + (note.pitch - 1) % 12
 
 
 def convert_song(song: Song):
@@ -47,4 +62,6 @@ def convert_song(song: Song):
                 for effect in effects:
                     effect.source = plugin
                 track.effects += effects
+                if plugin.name == "EVB3":
+                    upper_manual(track, warnings)
             song.warnings += [f"{track.name}: {w}" for w in warnings]

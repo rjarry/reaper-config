@@ -18,7 +18,7 @@ from logic2reaper import (
     projectdata,
     rpp,
 )
-from logic2reaper.song import AudioItem, MidiItem, Note, Plugin, Song, Track
+from logic2reaper.song import TICKS, AudioItem, MidiItem, Note, Plugin, Song, Track
 
 
 def record(tag: str, cls: int, idx: int, payload: bytes, ordinal: int = 0) -> bytes:
@@ -613,6 +613,29 @@ class InstrumentsTest(unittest.TestCase):
         for route, depth in expected.items():
             self.assertAlmostEqual(routes[route], depth, 5, route)
         self.assertEqual(len(warnings), 1)
+
+    def test_evb3(self):
+        # 888000000 with vibrato C3 on the upper manual and the third harmonic
+        values = [0.0] * 359
+        values[242:245], values[260] = (8, 8, 2), 8
+        values[262:267] = 1, 0, 6, 1, 1
+        values[283], values[284], values[314] = 1, 1, -6.02
+        data = b"EMAGPPST" + bytes(8) + struct.pack(">359f", *values)
+        item = MidiItem(0, TICKS, "i", [Note(0, TICKS, 4, 100, 80)])
+        track = Track("t", plugins=[Plugin(0, "EVB3", "", "EMAG", data)], items=[item])
+        song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
+        effects.convert_song(song)
+        self.assertEqual((item.notes[0].channel, item.notes[0].pitch), (0, 88))
+        lines = rpp.write_effect(track.effects[0])
+        self.assertIn("<S http://gareus.org/oss/lv2/b_synth#state 3", lines)
+        self.assertIn(" |M upper.drawbar16=0", lines)
+        expected = {"upper.drawbar8=95", "upper.drawbar4=127", "pedal.drawbar16=0"}
+        expected |= {"vibrato.knob=115", "vibrato.upper=127", "vibrato.lower=0"}
+        expected |= {"percussion.enable=127", "percussion.harmonic=0"}
+        expected |= {"swellpedal1=64", "rotary.speed-preset=127"}
+        self.assertLessEqual({f"n|M {x}" for x in expected}, set(lines))
+        self.assertEqual(lines[-4:], ["n|", ">", ">", ">"])
+        self.assertEqual(len(song.warnings), 2)
 
 
 class CompressorsTest(unittest.TestCase):

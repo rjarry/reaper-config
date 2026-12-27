@@ -79,8 +79,8 @@ class Plugin:
 @dataclass
 class Effect:
     """
-    VST plugin with its state, or JSFX one with the value of its sliders, used in
-    place of a plugin of Logic.
+    VST or LV2 plugin with its state, or JSFX one with the value of its sliders, used
+    in place of a plugin of Logic.
     """
 
     name: str
