@@ -4,9 +4,11 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 from xml.etree import ElementTree
 
 from logic2reaper import (
+    amps,
     cockos,
     compressors,
     effects,
@@ -407,6 +409,66 @@ class CockosTest(unittest.TestCase):
         # Butterworth filter of the fourth order
         self.assertAlmostEqual(cockos.bandwidth(0.5412), bands[0][4], 3)
         self.assertAlmostEqual(cockos.bandwidth(1.3066), bands[1][4], 3)
+
+
+class AmpsTest(unittest.TestCase):
+    def convert(self, name: str, preset: str, model: int, folder: str) -> tuple:
+        values = [0] * 40
+        values[6], values[15] = 8, model
+        data = b"EMAGPPST" + bytes(8) + struct.pack(">40f", *values)
+        track = Track(name, plugins=[Plugin(0, "GtrAmpPro", preset, "EMAG", data)])
+        song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
+        with mock.patch.object(amps, "PRESETS", Path(folder)):
+            effects.convert_song(song)
+        return track.effects, song.warnings
+
+    def test_convert(self):
+        chain = amps.Tree("ChainSnapshot", {"data": b"\x08" + bytes(300)}, [])
+        params = {"inputLevel": 0.5, "toneBass": 6}
+        params = [
+            amps.Tree("Param", {"id": f"\5{k}\0".encode(), "value": amps.double(v)}, [])
+            for k, v in params.items()
+        ]
+        preset = amps.Tree("T3KPreset", {}, [chain, amps.Tree("Params", {}, params)])
+        with tempfile.TemporaryDirectory() as folder:
+            data = b"T3KH" + struct.pack("<I", 3) + b"abc" + amps.write(preset)
+            Path(folder, "lead.t3kpreset").write_bytes(data)
+            (amp,), _ = self.convert("Guitar", "Kirk On Fire.pst", 11, folder)
+            params.append(
+                amps.Tree(
+                    "Param", {"id": b"\5pitchEnabled\0", "value": amps.double(1)}, []
+                )
+            )
+            Path(folder, "Factory").mkdir()
+            data = b"T3KH" + struct.pack("<I", 0) + amps.write(preset)
+            Path(folder, "Factory/Mesa Pitch Shift.t3kpreset").write_bytes(data)
+            Path(folder, "lead.t3kpreset").unlink()
+            (rhythm,), _ = self.convert("Guitar", "", 11, folder)
+            missing, warnings = self.convert("Lead Guitar", "", 11, folder)
+        state = amps.Reader(rhythm.state, 12).tree()
+        pitch = state.child("PARAMETERS").children[-1]
+        self.assertEqual(pitch.values["value"], amps.double(0))
+        self.assertEqual(amp.state[8:12], b"T3KB")
+        state = amps.Reader(amp.state, 12).tree()
+        self.assertEqual(state.child("ChainSnapshot"), chain)
+        values = [
+            struct.unpack("<d", p.values["value"][1:])[0]
+            for p in state.child("PARAMETERS").children
+        ]
+        self.assertEqual(values, [0.625, 6])
+        self.assertEqual(missing, [])
+        self.assertIn("Bogner Fullstack", warnings[0])
+
+    def test_tone(self):
+        for expected, track, preset, model in (
+            ("bass", "BASS", "", 7),
+            ("lead", "Audio 1", "Solo vai.pst", 2),
+            ("lead", "Lead Guitar 2", "Hotrodded DSL 100 W.pst", 11),
+            ("rhythm", "guitare", "Angus On SG.pst", 11),
+            ("clean", "Guitare", "Jazzy Twin.pst", 7),
+        ):
+            plugin = Plugin(0, "GtrAmpPro", preset, "EMAG")
+            self.assertEqual(amps.tone(plugin, track, model), expected)
 
 
 class CompressorsTest(unittest.TestCase):

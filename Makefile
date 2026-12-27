@@ -5,6 +5,8 @@ SCRIPTS = $(REAPER_DIR)/Scripts
 EFFECTS = $(REAPER_DIR)/Effects
 SWS = $(PLUGINS)/reaper_sws-x86_64.so
 JS = $(PLUGINS)/reaper_js_ReaScriptAPI64.so
+AMP = $(HOME)/.vst3/TONE3000.vst3
+AMP_PRESETS = $(HOME)/.config/TONE3000/Presets/Factory
 SFZ = $(HOME)/.local/share/sfz
 PIANO = $(SFZ)/AccurateSalamander
 SSO = $(SFZ)/SonatinaSymphonicOrchestra
@@ -13,6 +15,8 @@ $(SWS): url = https://github.com/reaper-oss/sws/releases/download/v2.14.0.7/reap
 $(SWS): sha256 = 4cf0629aeeff346c1ed9a355ce826febfacf9775bd6f49f09b1b4f9f053b8644
 $(JS): url = https://raw.githubusercontent.com/juliansader/ReaExtensions/master/js_ReaScriptAPI/v1.310/reaper_js_ReaScriptAPI64.so
 $(JS): sha256 = 5b06fd605ebcfed82cea39dabec180fa9905edc58a0d08c629d0672eba5f49ae
+$(AMP): url = https://github.com/tone-3000/tone3000-plugin/releases/download/v0.0.14/TONE3000-v0.0.14-linux-x64.tar.gz
+$(AMP): sha256 = a498c699f5ad49574c9edd3654f91543d3735cdee40ffb05b201b00abb0adfae
 # official mirror, linked from https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/
 $(PIANO): url = https://archive.org/download/httpswww.ir.isas.jaxa.jpcyamauchaccuratesalamander/AccurateSalamanderGrandPianoV6.3a_48khz24bit_flac.zip
 $(PIANO): sha256 = 06cce9a0056e4deb48f1b2af64b5104717090340c40dde75c7257c42aedceb00
@@ -30,7 +34,7 @@ check-closed:
 
 # The key map, the scripts and the effects are symlinks: changes made in REAPER end up here.
 .PHONY: install
-install: check-closed $(SWS) $(JS) $(PIANO) $(SSO)
+install: check-closed $(SWS) $(JS) $(AMP) $(PIANO) $(SSO)
 	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" \
 		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
 	python3 config/merge-ini.py config/mouse.ini $(REAPER_DIR)/reaper-mouse.ini
@@ -51,6 +55,16 @@ $(SWS) $(JS): | check-closed
 	curl -fL -o $@.tmp $(url)
 	echo "$(sha256)  $@.tmp" | sha256sum -c
 	mv $@.tmp $@
+
+$(AMP): | check-closed
+	mkdir -p $(@D) $(AMP_PRESETS)
+	curl -fL -o $@.tar.gz $(url)
+	echo "$(sha256)  $@.tar.gz" | sha256sum -c
+	mkdir $@.tmp
+	tar -xf $@.tar.gz -C $@.tmp --strip-components=1
+	cp $@.tmp/factory-presets/* $(AMP_PRESETS)/
+	mv $@.tmp/TONE3000.vst3 $@
+	rm -r $@.tmp $@.tar.gz
 
 $(PIANO) $(SSO): | check-closed
 	mkdir -p $(@D)

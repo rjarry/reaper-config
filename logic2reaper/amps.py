@@ -1,0 +1,150 @@
+"""
+Replace Guitar Amp Pro with TONE3000, using presets saved in that plugin.
+"""
+
+import re
+import struct
+from dataclasses import dataclass
+from pathlib import Path
+
+from .song import Effect, Plugin, vst3
+
+PRESETS = Path.home() / ".config/TONE3000/Presets"
+# used when there is no preset with the name of the tone
+FACTORY = {
+    "bass": "Ampeg Bass Drive",
+    "clean": "Matchless Crunch",
+    "lead": "Bogner Fullstack",
+    "rhythm": "Mesa Pitch Shift",
+}
+
+# Amplifier models of Guitar Amp Pro, deduced from the presets of Logic that use
+# them. The other ones are clean.
+LEAD, RHYTHM = (2, 8, 9), (5, 11)
+
+
+@dataclass
+class Tree:
+    """
+    ValueTree of JUCE. The values of the properties are kept encoded.
+    """
+
+    name: str
+    values: dict[str, bytes]
+    children: list["Tree"]
+
+    def child(self, name: str) -> "Tree":
+        for child in self.children:
+            if child.name == name:
+                return child
+        raise ValueError(f"{name} not found in {self.name}")
+
+
+class Reader:
+    def __init__(self, data: bytes, offset: int = 0):
+        self.data = data
+        self.offset = offset
+
+    def bytes(self, size: int) -> bytes:
+        start = self.offset
+        if not 0 <= size <= len(self.data) - start:
+            raise ValueError("truncated preset")
+        self.offset += size
+        return self.data[start : self.offset]
+
+    def string(self) -> str:
+        value = self.bytes(self.data.index(b"\0", self.offset) - self.offset)
+        self.offset += 1
+        return value.decode()
+
+    def number(self) -> int:
+        return int.from_bytes(self.bytes(self.bytes(1)[0]), "little")
+
+    def tree(self) -> Tree:
+        name = self.string()
+        values = {
+            self.string(): self.bytes(self.number()) for _ in range(self.number())
+        }
+        return Tree(name, values, [self.tree() for _ in range(self.number())])
+
+
+def number(value: int) -> bytes:
+    data = value.to_bytes((value.bit_length() + 7) // 8, "little")
+    return bytes([len(data)]) + data
+
+
+def write(tree: Tree) -> bytes:
+    data = tree.name.encode() + b"\0" + number(len(tree.values))
+    for name, value in tree.values.items():
+        data += name.encode() + b"\0" + number(len(value)) + value
+    return data + number(len(tree.children)) + b"".join(map(write, tree.children))
+
+
+def double(value: float) -> bytes:
+    return b"\x04" + struct.pack("<d", value)
+
+
+def load(name: str) -> tuple[Tree, dict[str, float]]:
+    """
+    Return the chain of a preset, which includes the captures, and its parameters.
+    """
+    path = PRESETS / f"{name}.t3kpreset"
+    factory = not path.exists()
+    if factory:
+        path = PRESETS / f"Factory/{FACTORY[name]}.t3kpreset"
+    if not path.exists():
+        raise ValueError(f"{path} not found")
+    data = path.read_bytes()
+    if data[:4] != b"T3KH":
+        raise ValueError(f"unknown format of {path}")
+    preset = Reader(data, 8 + struct.unpack_from("<I", data, 4)[0]).tree()
+    params = {}
+    for param in preset.child("Params").children:
+        name = param.values["id"][1:-1].decode()
+        params[name] = struct.unpack("<d", param.values["value"][1:])[0]
+    if factory:
+        params["pitchEnabled"] = 0  # only the sound of the amplifier is wanted
+    return preset.child("ChainSnapshot"), params
+
+
+def tone(plugin: Plugin, track: str, model: int) -> str:
+    if re.search("bass", track, re.I):
+        return "bass"
+    if model in LEAD or re.search("lead|solo|kirk", f"{track} {plugin.preset}", re.I):
+        return "lead"
+    return "rhythm" if model in RHYTHM else "clean"
+
+
+def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
+    """
+    A capture has a fixed gain. Change the input level of the preset by 2 dB per unit
+    of the gain knob instead, which goes from 0 to 10. This is a guess.
+
+    The other knobs are ignored: they shape the sound of the amplifier of Logic and
+    make the one of a capture muddy. The output level compensates the loudness of that
+    amplifier, and TONE3000 normalizes the one of the captures.
+    """
+    values = plugin.values()
+    name = tone(plugin, track, int(values[15]))
+    chain, params = load(name)
+    params["inputLevel"] += (values[6] - 5) * 2 / 48
+    params["inputLevel"] = max(0, min(1, params["inputLevel"]))
+    warnings.append(
+        f"{plugin.name} replaced with the {name} preset, check its tone and level"
+    )
+    parameters = [
+        Tree("PARAM", {"id": b"\x05" + k.encode() + b"\0", "value": double(v)}, [])
+        for k, v in params.items()
+    ]
+    version = {"schemaVersion": b"\x01" + struct.pack("<i", 1)}
+    state = Tree("TONE3000State", version, [Tree("PARAMETERS", {}, parameters), chain])
+    return [
+        vst3(
+            "TONE3000 (TONE3000)",
+            "TONE3000.vst3",
+            1633553899,
+            "ABCDEF019182FAEB5446544654334B30",
+            b"T3KB" + write(state),
+            inputs=2,
+        )
+    ]

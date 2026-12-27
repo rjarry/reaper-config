@@ -46,6 +46,11 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
   [js_ReaScriptAPI](https://github.com/juliansader/ReaExtensions) extensions are
   downloaded (x86_64 only) and their checksum is verified.
 
+- The [TONE3000](https://github.com/tone-3000/tone3000-plugin) amplifier simulator is
+  downloaded (x86_64 only) to `~/.vst3`, and its checksum is verified. It is not a
+  package since builds without an API key cannot sign in. To update it, change its
+  version and checksum in the `Makefile` and delete `~/.vst3/TONE3000.vst3`.
+
 It also downloads two free sample libraries to `~/.local/share/sfz` (2 GB, only
 the first time), which replace instruments of the Logic library:
 
@@ -95,6 +100,22 @@ ear.
 Gates become ReaGate, including the one of RVox which is approximate. C1 becomes "Band
 dynamics" when it only works on one band. That effect is in `config/effects`, REAPER
 only finds it after `make install`.
+
+Guitar Amp Pro becomes TONE3000, with one of these factory presets. To use another
+sound, save a preset in the plugin with one of these names:
+
+- `bass`: "Ampeg Bass Drive", on tracks with "bass" in their name
+- `lead`: "Bogner Fullstack", for lead amplifiers, or with "lead", "solo" or "kirk"
+  in the name of the track or of the Logic preset
+- `rhythm`: "Mesa Pitch Shift", with its pitch shift disabled, for the other high
+  gain amplifiers
+- `clean`: "Matchless Crunch", for the rest
+
+The gain knob of the song changes the input level of the preset. The other knobs
+are ignored, since they were set for another amplifier. The captures are copied
+into the project, which works without the presets. `~/.config/TONE3000/Presets` is
+not in this repository, as most captures cannot be redistributed: make a backup of
+it.
 
 Songs do not seem to tell which plugins are bypassed: disable the effects that you
 do not want.
