@@ -74,17 +74,19 @@ class Plugin:
 @dataclass
 class Effect:
     """
-    VST plugin with its state, used in place of a plugin of Logic.
+    VST plugin with its state, or JSFX one with the value of its sliders, used in
+    place of a plugin of Logic.
     """
 
     name: str
     file: str
-    plugin_id: int
-    ident: str
-    state: bytes = field(repr=False)
+    plugin_id: int = 0
+    ident: str = ""
+    state: bytes = field(default=b"", repr=False)
     inputs: int = 2
     flags: int = 0x100000
     chunk: bool = True  # or only the values of the parameters
+    sliders: list[float] = field(default_factory=list)
     source: Plugin | None = None
 
 

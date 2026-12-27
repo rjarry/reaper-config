@@ -92,8 +92,9 @@ Fairchild become Unfairboy 067. The ratio of RVox and the threshold of MJUC jr a
 guesses. UAD plugins only store the position of the knobs, so set their levels by
 ear.
 
-Gates become ReaGate, including the one of RVox which is approximate. The expander of
-C1 and its compressor when it only works on one band are reported and not converted.
+Gates become ReaGate, including the one of RVox which is approximate. C1 becomes "Band
+dynamics" when it only works on one band. That effect is in `config/effects`, REAPER
+only finds it after `make install`.
 
 Songs do not seem to tell which plugins are bypassed: disable the effects that you
 do not want.

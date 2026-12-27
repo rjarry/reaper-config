@@ -1,0 +1,80 @@
+desc:Band dynamics (compressor and expander on one band, like Waves C1)
+//tags: dynamics compressor expander de-esser
+
+slider1:1<0,2,1{Low pass,Band pass,High pass}>Band
+slider2:3000<16,21000,1:log>Frequency (Hz)
+slider3:0.6<0.1,0.6,0.01>Q
+slider4:0<-100,0,0.1>Compressor threshold (dB)
+slider5:1<0.5,50,0.01:log>Compressor ratio
+slider6:2<0.01,1000,0.01:log>Compressor attack (ms)
+slider7:50<1,10000,1:log>Compressor release (ms)
+slider8:0<-40,40,0.1>Compressor makeup (dB)
+slider9:-100<-100,0,0.1>Expander threshold (dB)
+slider10:0<-100,12,0.1>Expander floor (dB)
+slider11:2<0.01,1000,0.01:log>Expander attack (ms)
+slider12:30<1,10000,1:log>Expander release (ms)
+slider13:0<-40,40,0.1>Output (dB)
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+@init
+function db(x) ( 10 ^ (x / 20); );
+function smoothing(ms) ( exp(-1000 / (ms * srate)); );
+
+// Return the active band. The rest of the sound is the input without it, so
+// that nothing changes when the gain is 1. Q only changes the slope of the low
+// and high pass, both bands always cross at the same frequency.
+function band(x)
+  instance(ic1 ic2 v1 v2 v3 low)
+(
+  v3 = x - ic2;
+  v1 = a1 * ic1 + a2 * v3;
+  v2 = ic2 + a2 * ic1 + a3 * v3;
+  ic1 = 2 * v1 - ic1;
+  ic2 = 2 * v2 - ic2;
+  low = v2 + k * v1 / 2;
+  type == 0 ? low : type == 1 ? k * v1 : x - low;
+);
+
+function follow(energy attack release)
+  instance(level)
+(
+  level = energy + (energy > level ? attack : release) * (level - energy);
+);
+
+@slider
+type = slider1;
+g = tan($pi * min(slider2, 0.45 * srate) / srate);
+k = 1 / slider3;
+a1 = 1 / (1 + g * (g + k));
+a2 = g * a1;
+a3 = g * a2;
+
+comp_threshold = db(slider4) ^ 2;
+comp_power = (1 / slider5 - 1) / 2;
+comp_attack = smoothing(slider6);
+comp_release = smoothing(slider7);
+makeup = db(slider8);
+exp_threshold = slider9 > -100 ? db(slider9) ^ 2 : 0;
+exp_floor = slider10 > -100 ? db(slider10) : 0;
+exp_attack = smoothing(slider11);
+exp_release = smoothing(slider12);
+output = db(slider13);
+
+@sample
+active0 = left.band(spl0);
+active1 = right.band(spl1);
+// steeper filter to measure the level
+energy = max(sqr(left_key.band(active0)), sqr(right_key.band(active1))) + 10 ^ -20;
+
+// soft knee: 3 dB at the threshold with an infinite ratio
+gain = makeup * (1 + comp.follow(energy, comp_attack, comp_release) / comp_threshold) ^ comp_power;
+// 1:2 below the threshold, until the floor which can be louder than the input
+level = expander.follow(energy, exp_attack, exp_release);
+gain *= exp_floor + (1 - exp_floor) / sqrt(1 + exp_threshold / level);
+
+spl0 = output * (spl0 + active0 * (gain - 1));
+spl1 = output * (spl1 + active1 * (gain - 1));

@@ -473,10 +473,28 @@ class CompressorsTest(unittest.TestCase):
         expected = cockos.gate(-20, -3, -20, 2, 10, 25)
         self.assertEqual(gate.state, expected.state)
         self.assertIn(b'"digital_ratio" value="3', compressor.state)
-        values[7] = 1  # expander
-        values[23] = 2  # compress one band
-        params, warnings = self.convert("C1 comp", self.waves(*values))
-        self.assertEqual((params, len(warnings)), ([], 2))
+        values[4], values[7], values[37] = 4, 1, 2  # raise quiet sounds in one band
+        values[25] = -9
+        values[34:37] = 2, 3000, 0.5
+        track.plugins = [Plugin(0, "C1 comp", "", "", self.waves(*values))]
+        track.effects = []
+        effects.convert_song(song)
+        band, compressor = track.effects
+        self.assertIn(b'"digital_output" value="-8', compressor.state)
+        expected = [2, 3000, 0.5, 0, 1, 2, 50, 0, -20, 12.04, 2, 25, 0]
+        for value, wanted in zip(band.sliders, expected, strict=True):
+            self.assertAlmostEqual(value, wanted, 2)
+        lines = rpp.write_effect(band)
+        self.assertEqual(lines[1], '<JS reaper-config/band-dynamics.jsfx ""')
+        self.assertEqual(len(lines[2].split()), 64)
+        values[23] = 2  # compress the same band
+        track.plugins = [Plugin(0, "C1 comp", "", "", self.waves(*values))]
+        track.effects = []
+        effects.convert_song(song)
+        (band,) = track.effects
+        self.assertEqual(band.sliders[3:8], [-30, 3, 5, 50, 1])
+        self.assertEqual(band.sliders[12], -9)
+        self.assertEqual(song.warnings, [])
 
     def test_gate(self):
         values = [-20, -3, -40, 5, 100, 50, 10000, 200, 25, 0]

@@ -97,6 +97,10 @@ def pins(count: int) -> bytes:
 
 
 def write_effect(effect: Effect) -> list[str]:
+    if effect.sliders:
+        values = [f"{v:.6g}" for v in effect.sliders]
+        values += ["-"] * (64 - len(values))
+        return ["BYPASS 0 0 0", f'<JS {effect.file} ""', " ".join(values), ">"]
     head = struct.pack("<2I", effect.plugin_id, 0xFEED5EEE)
     head += pins(effect.inputs) + pins(2)
     head += struct.pack("<3I", len(effect.state), effect.chunk, effect.flags)

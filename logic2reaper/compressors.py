@@ -164,23 +164,42 @@ def renaissance(plugin: Plugin, warnings: list[str]) -> list[Effect]:
 
 
 def c1(plugin: Plugin, warnings: list[str]) -> list[Effect]:
+    """
+    The compressor and the gate can both work on the band of the filter only. The
+    gate has an expander mode, used to make quiet sounds louder with a high floor.
+    """
     v = waves(plugin)
-    split = 2  # only process the band of the filter
+    split = 2
     effects = []
     hold, attack, release, floor, threshold, close, expander = v[0], *v[2:8]
-    if threshold > -100 and (v[37] == split or expander):
-        warnings.append(f"expander of {plugin.name} ignored")
+    level = 20 * math.log10(floor) if floor > 0 else -100
+    comp_attack, comp_release, _, comp_threshold, ratio, gain = v[14:20]
+    output = v[25]
+    if v[20] or v[24]:
+        warnings.append(f"some settings of {plugin.name} are ignored")
+
+    # type, frequency and Q of the filter, compressor, expander
+    sliders = [*v[34:37], 0, 1, 2, 50, 0, -100, 0, 2, 30, 0]
+    if threshold > -100 and expander and v[37] == split:
+        sliders[8:12] = threshold, level, attack, release
+    elif threshold > -100 and (expander or v[37] == split):
+        warnings.append(f"gate of {plugin.name} ignored")
     elif threshold > -100:
-        level = 20 * math.log10(floor) if floor > 0 else -100
         times = (attack, hold, release)
         effects.append(cockos.gate(threshold, close - threshold, level, *times))
-    attack, release, threshold, ratio, gain = v[14], v[15], v[17], v[18], v[19]
-    if ratio == 1 and not gain:
-        return effects
     if v[23] == split:
-        warnings.append(f"compressor of {plugin.name} ignored, it only has one band")
-        return effects
-    return effects + [digital(threshold, ratio, attack, release, gain)]
+        sliders[3:8] = comp_threshold, ratio, comp_attack, comp_release, gain
+        ratio = 1
+        gain = 0
+        sliders[12] = output
+        output = 0
+    if sliders[4] != 1 or sliders[7] or sliders[8] > -100:
+        file = "reaper-config/band-dynamics.jsfx"
+        effects.append(Effect("JS: Band dynamics", file, sliders=sliders))
+    if ratio != 1 or gain or output:
+        gain += output
+        effects.append(digital(comp_threshold, ratio, comp_attack, comp_release, gain))
+    return effects
 
 
 def vox(plugin: Plugin, warnings: list[str]) -> list[Effect]:

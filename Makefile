@@ -2,6 +2,7 @@ REAPER_DIR ?= $(HOME)/.config/REAPER
 PLUGINS = $(REAPER_DIR)/UserPlugins
 THEMES = $(REAPER_DIR)/ColorThemes
 SCRIPTS = $(REAPER_DIR)/Scripts
+EFFECTS = $(REAPER_DIR)/Effects
 SWS = $(PLUGINS)/reaper_sws-x86_64.so
 JS = $(PLUGINS)/reaper_js_ReaScriptAPI64.so
 SFZ = $(HOME)/.local/share/sfz
@@ -27,7 +28,7 @@ all:
 check-closed:
 	@if pgrep -x reaper; then echo "error: close REAPER first" >&2; exit 1; fi
 
-# The key map and the scripts are symlinks: changes made in REAPER end up here.
+# The key map, the scripts and the effects are symlinks: changes made in REAPER end up here.
 .PHONY: install
 install: check-closed $(SWS) $(JS) $(PIANO) $(SSO)
 	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" \
@@ -40,6 +41,8 @@ install: check-closed $(SWS) $(JS) $(PIANO) $(SSO)
 		ln -s --backup=numbered $(CURDIR)/config/reaper-kb.ini $(REAPER_DIR)/reaper-kb.ini
 	mkdir -p $(SCRIPTS)
 	ln -sfn $(CURDIR)/config/scripts $(SCRIPTS)/reaper-config
+	mkdir -p $(EFFECTS)
+	ln -sfn $(CURDIR)/config/effects $(EFFECTS)/reaper-config
 	[ $(SCRIPTS)/__startup.lua -ef config/scripts/__startup.lua ] || \
 		ln -s --backup=numbered $(CURDIR)/config/scripts/__startup.lua $(SCRIPTS)/__startup.lua
 
