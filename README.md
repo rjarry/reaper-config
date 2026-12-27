@@ -59,6 +59,8 @@ the first time), which replace instruments of the Logic library:
 - [Sonatina Symphonic Orchestra](https://github.com/peastman/sso) (CC Sampling
   Plus 1.0), for strings, trumpets and choir
 
+sfizz lists the instruments of that folder, unless it already has settings.
+
 REAPER itself is not installed.
 
 ## Converting Logic songs

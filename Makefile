@@ -8,6 +8,7 @@ JS = $(PLUGINS)/reaper_js_ReaScriptAPI64.so
 AMP = $(HOME)/.vst3/TONE3000.vst3
 AMP_PRESETS = $(HOME)/.config/TONE3000/Presets/Factory
 SFZ = $(HOME)/.local/share/sfz
+SFIZZ = $(HOME)/.config/SFZTools/sfizz/settings.xml
 PIANO = $(SFZ)/AccurateSalamander
 SSO = $(SFZ)/SonatinaSymphonicOrchestra
 
@@ -34,7 +35,7 @@ check-closed:
 
 # The key map, the scripts and the effects are symlinks: changes made in REAPER end up here.
 .PHONY: install
-install: check-closed $(SWS) $(JS) $(AMP) $(PIANO) $(SSO)
+install: check-closed $(SWS) $(JS) $(AMP) $(SFIZZ) $(PIANO) $(SSO)
 	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" \
 		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
 	python3 config/merge-ini.py config/mouse.ini $(REAPER_DIR)/reaper-mouse.ini
@@ -73,6 +74,11 @@ $(PIANO) $(SSO): | check-closed
 	unzip -qo $@.zip -d $@.tmp
 	mv $@.tmp $@
 	rm $@.zip
+
+# folder where sfizz searches instruments, its settings are kept if there are any
+$(SFIZZ):
+	mkdir -p $(@D)
+	echo '<properties><entry key="user_files_dir">$(SFZ)</entry></properties>' > $@
 
 .PHONY: test
 test:
