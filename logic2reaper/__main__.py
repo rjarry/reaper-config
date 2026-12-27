@@ -7,15 +7,19 @@ import os
 import sys
 from pathlib import Path
 
-from . import exs2sfz, logicx, rpp
+from . import exs2sfz, logicx, rpp, septima
 from .song import Song
 
 
 def report(song: Song) -> list[str]:
     lines = [f"warning: {w}" for w in dict.fromkeys(song.warnings)]
     for track in song.tracks + ([song.master] if song.master else []):
+        converted = [id(effect.source) for effect in track.effects]
         for p in track.plugins:
-            lines.append(f"{track.name}: plugin {p.name!r} preset {p.preset!r}")
+            line = f"{track.name}: plugin {p.name!r} preset {p.preset!r}"
+            if id(p) in converted:
+                line += " replaced with Septima"
+            lines.append(line)
     return lines
 
 
@@ -39,6 +43,7 @@ def main():
     if args.samples:
         files = exs2sfz.index(map(os.path.abspath, args.samples))
         exs2sfz.convert_song(song, folder, files)
+    septima.convert_song(song)
     with open(args.output, "x", encoding="utf-8") as f:
         f.write(rpp.write(song))
     print("\n".join(report(song)), file=sys.stderr)

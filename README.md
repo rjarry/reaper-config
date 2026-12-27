@@ -56,9 +56,19 @@ folders (active take only), fades, tempo and time signature changes, markers,
 volume and pan automation, colors of the MIDI regions. Audio regions have the
 default blue of Logic and tracks have the main color of their regions.
 
+GoldVerb, PlatinumVerb and Space Designer are replaced with
+[septima](https://github.com/chmaha/septima). For Space Designer, the name of the
+impulse response gives the type of space and its decay. The level of these reverbs
+is an estimate. Gates, delays and personal impulse responses are reported and not
+converted.
+
+Songs do not seem to tell which plugins are bypassed: disable the reverbs that you
+do not want.
+
 Not converted yet:
 
-- plugins and instruments other than EXS24, they are only listed
+- plugins and instruments other than EXS24 and the reverbs below, they are only
+  listed
 - fade and crossfade shapes
 - plugin automation
 

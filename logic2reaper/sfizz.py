@@ -2,8 +2,9 @@
 State of the sfizz VST3 plugin in a REAPER project.
 """
 
-import base64
 import struct
+
+from .song import Effect
 
 PLUGIN_ID = 0x42313E22
 CLASS_ID = "E8FAB71815ED46E38B5983101E12993F"
@@ -29,26 +30,5 @@ def state(sfz: str) -> bytes:
     )
 
 
-def encode(data: bytes) -> list[str]:
-    return [
-        base64.b64encode(data[i : i + 96]).decode() for i in range(0, len(data), 96)
-    ]
-
-
-def fx_chain(sfz: str) -> list[str]:
-    session = state(sfz)
-    chunk = struct.pack("<2I", len(session), 1) + session + bytes(8)
-    # no input, two outputs
-    pins = struct.pack("<6I", 0, 2, 1, 0, 2, 0)
-    head = struct.pack("<2I", PLUGIN_ID, 0xFEED5EEE) + pins
-    head += struct.pack("<3I", len(chunk), 1, 0xFFFF)
-    return [
-        "<FXCHAIN",
-        "BYPASS 0 0 0",
-        f'<VST "VST3i: sfizz (SFZTools)" sfizz.vst3 0 "" {PLUGIN_ID}{{{CLASS_ID}}} ""',
-        *encode(head),
-        *encode(chunk),
-        *encode(bytes(6)),
-        ">",
-        ">",
-    ]
+def effect(sfz: str) -> Effect:
+    return Effect("sfizz (SFZTools)", "sfizz.vst3", PLUGIN_ID, CLASS_ID, state(sfz))

@@ -2,8 +2,11 @@
 REAPER project writer.
 """
 
+import base64
+import struct
+
 from . import sfizz
-from .song import TICKS, AudioItem, MidiItem, Song, Track
+from .song import TICKS, AudioItem, Effect, MidiItem, Song, Track
 
 CUSTOM = 0x1000000  # flag of custom colors
 
@@ -80,6 +83,36 @@ def write_item(song: Song, item: MidiItem | AudioItem) -> list[str]:
     ]
 
 
+def encode(data: bytes) -> list[str]:
+    return [
+        base64.b64encode(data[i : i + 96]).decode() for i in range(0, len(data), 96)
+    ]
+
+
+def pins(count: int) -> bytes:
+    """
+    Connect every pin of a plugin to the track channel of the same number.
+    """
+    return struct.pack(f"<I{count}Q", count, *(1 << i for i in range(count)))
+
+
+def write_effect(effect: Effect) -> list[str]:
+    chunk = struct.pack("<2I", len(effect.state), 1) + effect.state + bytes(8)
+    head = struct.pack("<2I", effect.plugin_id, 0xFEED5EEE)
+    head += pins(effect.inputs) + pins(2)
+    head += struct.pack("<3I", len(chunk), 1, 0xFFFF)
+    kind = "VST3" if effect.inputs else "VST3i"
+    ident = f"{effect.plugin_id}{{{effect.class_id}}}"
+    return [
+        "BYPASS 0 0 0",
+        f'<VST "{kind}: {effect.name}" {effect.file} 0 "" {ident} ""',
+        *encode(head),
+        *encode(chunk),
+        *encode(bytes(6)),
+        ">",
+    ]
+
+
 def write_track(song: Song, track: Track) -> list[str]:
     lines = [
         "<TRACK",
@@ -106,8 +139,13 @@ def write_track(song: Song, track: Track) -> list[str]:
             for tick, value in points:
                 lines.append(f"PT {song.seconds(tick):.12f} {sign * value:.8f} 0")
             lines.append(">")
-    if track.sfz:
-        lines += sfizz.fx_chain(track.sfz)
+    effects = [sfizz.effect(track.sfz)] if track.sfz else []
+    effects += track.effects
+    if effects:
+        lines.append("<FXCHAIN")
+        for effect in effects:
+            lines += write_effect(effect)
+        lines.append(">")
     for item in track.items:
         lines += write_item(song, item)
     return lines + [">"]

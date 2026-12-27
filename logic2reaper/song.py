@@ -56,6 +56,21 @@ class Plugin:
 
 
 @dataclass
+class Effect:
+    """
+    VST3 plugin with its state, used in place of a plugin of Logic.
+    """
+
+    name: str
+    file: str
+    plugin_id: int
+    class_id: str
+    state: bytes = field(repr=False)
+    inputs: int = 0
+    source: Plugin | None = None
+
+
+@dataclass
 class Track:
     name: str
     volume: float = 1.0
@@ -69,6 +84,7 @@ class Track:
     items: list[MidiItem | AudioItem] = field(default_factory=list)
     color: int | None = None
     sfz: str = ""  # instrument, if any
+    effects: list[Effect] = field(default_factory=list)
     # (destination, gain)
     sends: list[tuple["Track", float]] = field(default_factory=list, repr=False)
     to_master: bool = True

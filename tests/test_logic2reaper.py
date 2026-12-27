@@ -3,9 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
-from logic2reaper import legacy, logicx, lso, projectdata, rpp
-from logic2reaper.song import AudioItem, MidiItem, Note, Song, Track
+from logic2reaper import legacy, logicx, lso, projectdata, rpp, septima
+from logic2reaper.song import AudioItem, MidiItem, Note, Plugin, Song, Track
 
 
 def record(tag: str, cls: int, idx: int, payload: bytes, ordinal: int = 0) -> bytes:
@@ -332,6 +333,46 @@ class LogicxTest(unittest.TestCase):
     def test_truncated(self):
         with self.assertRaises(ValueError):
             projectdata.parse(project()[:-4])
+
+
+class SeptimaTest(unittest.TestCase):
+    def convert(self, name: str, data: bytes) -> tuple[dict[str, str], list[str]]:
+        track = Track("t", plugins=[Plugin(0, name, "", "EMAG", data)])
+        song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
+        septima.convert_song(song)
+        xml = track.effects[0].state[8:-1].decode() if track.effects else "<x/>"
+        return ElementTree.fromstring(xml).attrib, song.warnings
+
+    def test_platinum_verb(self):
+        values = [50, 9, 25, 7, 2, 60, 9, 166, 6, 80, 122, 420, 9700, -10, 100, 100]
+        data = b"EMAGPPST" + bytes(8) + struct.pack(">16f", *values)
+        params, warnings = self.convert("PtVerb", data)
+        self.assertEqual(warnings, [])
+        expected = {"reverbTime": "6", "size": "25", "preDelay": "9", "mix": "50"}
+        expected |= {"lowTime": "1.22", "lowCrossover": "420", "rolloff": "9700"}
+        self.assertLessEqual(expected.items(), params.items())
+
+    def space_designer(self, name: bytes, dry: float):
+        values = [0, 0, 0, 0, 0, dry, -16, 0, 100, 0, 0, 1, 0, 0, 100]
+        data = b"GAMETSPP" + bytes(10) + bytes([len(name)]) + name.ljust(53, b"\0")
+        return self.convert("SpaceDsn", data + struct.pack("<15f", *values))
+
+    def test_space_designer(self):
+        params, warnings = self.space_designer(b"2.9s_In Concert.SDIR", -100)
+        self.assertEqual(warnings, [])
+        expected = {"reverbTime": "2.9", "size": "23", "mix": "100", "output": "-6"}
+        self.assertLessEqual(expected.items(), params.items())
+        params, _ = self.space_designer(b"1.8s_Drum Plate.SDIR", 0)
+        expected = {"reverbTime": "1", "size": "10", "output": "0"}
+        self.assertLessEqual(expected.items(), params.items())
+        self.assertAlmostEqual((float(params["mix"]) / 50) ** 1.5, 10 ** (-6 / 20), 3)
+
+    def test_unknown_response(self):
+        params, warnings = self.space_designer(b"Snare.wav", 0)
+        self.assertEqual(params, {})
+        self.assertEqual(
+            warnings, ["t: reverb not converted, impulse response 'Snare.wav'"]
+        )
 
 
 class RppTest(unittest.TestCase):
