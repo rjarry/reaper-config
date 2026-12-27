@@ -62,12 +62,16 @@ impulse response gives the type of space and its decay. The level of these rever
 is an estimate. Gates, delays and personal impulse responses are reported and not
 converted.
 
-Songs do not seem to tell which plugins are bypassed: disable the reverbs that you
+Channel EQ becomes ReaEQ and Limiter becomes ReaLimit. ReaEQ has no cuts of 6 or 18
+dB per octave, the closest slope is used and reported. ReaLimit keeps its default
+release.
+
+Songs do not seem to tell which plugins are bypassed: disable the effects that you
 do not want.
 
 Not converted yet:
 
-- plugins and instruments other than EXS24 and the reverbs below, they are only
+- plugins and instruments other than EXS24 and the effects above, they are only
   listed
 - fade and crossfade shapes
 - plugin automation

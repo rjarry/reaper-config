@@ -4,7 +4,7 @@ State of the sfizz VST3 plugin in a REAPER project.
 
 import struct
 
-from .song import Effect
+from .song import Effect, vst3
 
 PLUGIN_ID = 0x42313E22
 CLASS_ID = "E8FAB71815ED46E38B5983101E12993F"
@@ -31,4 +31,6 @@ def state(sfz: str) -> bytes:
 
 
 def effect(sfz: str) -> Effect:
-    return Effect("sfizz (SFZTools)", "sfizz.vst3", PLUGIN_ID, CLASS_ID, state(sfz))
+    return vst3(
+        "sfizz (SFZTools)", "sfizz.vst3", PLUGIN_ID, CLASS_ID, state(sfz), inputs=0
+    )

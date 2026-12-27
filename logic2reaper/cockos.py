@@ -1,0 +1,74 @@
+"""
+Replace the equalizers and the limiter of Logic with the ones of REAPER.
+"""
+
+import math
+import struct
+
+from .song import Effect, Plugin
+
+# types of bands in ReaEQ
+LOW_SHELF, HIGH_SHELF, HIGH_CUT, LOW_CUT, BELL = 0, 1, 3, 4, 8
+
+# Channel EQ has 8 bands with 4 settings each: enabled, frequency, gain, Q. The
+# first and last ones are cuts, with the order of the filter instead of a gain.
+BANDS = (LOW_CUT, LOW_SHELF, BELL, BELL, BELL, BELL, HIGH_SHELF, HIGH_CUT)
+MASTER_GAIN = 32
+# not understood, with their usual value
+UNKNOWN = {33: 0, 36: 0}
+
+
+def bandwidth(q: float) -> float:
+    """
+    Octaves of a bell or a cut in ReaEQ, measured on its frequency response.
+    """
+    return max(0.01, min(4, 2 / math.log(2) * math.asinh(1 / (2 * q))))
+
+
+def cut(kind: int, freq: float, order: int, q: float) -> list[tuple]:
+    """
+    ReaEQ only has cuts of the second order, chain them to make steeper ones.
+    """
+    count = max(1, order // 2)
+    bands = []
+    for i in range(count):
+        butterworth = 1 / (2 * math.cos(math.pi * (2 * i + 1) / (4 * count)))
+        bands.append((kind, freq, 1.0, bandwidth(butterworth * q * math.sqrt(2))))
+    return bands
+
+
+def equalizer(plugin: Plugin, warnings: list[str]) -> Effect:
+    values = plugin.values()
+    bands: list[tuple] = []
+    for i, kind in enumerate(BANDS):
+        enabled, freq, gain, q = values[4 * i : 4 * i + 4]
+        if not enabled:
+            continue
+        if kind in (LOW_CUT, HIGH_CUT):
+            bands += cut(kind, freq, int(gain), q)
+            if gain % 2:
+                warnings.append(f"slope of the {freq:.0f} Hz cut is different")
+        elif gain:
+            # ReaEQ does not have shelves with a higher Q
+            width = min(4, 0.7 / q) if kind != BELL else bandwidth(q)
+            bands.append((kind, freq, 10 ** (gain / 20), width))
+    if any(values[i] != usual for i, usual in UNKNOWN.items()):
+        warnings.append("some settings of the equalizer are ignored")
+    state = struct.pack("<2I", 33, len(bands))
+    for kind, freq, factor, width in bands:
+        state += struct.pack("<2I3dB", kind, 1, freq, factor, width, 1)
+    master = 10 ** (values[MASTER_GAIN] / 20)
+    state += struct.pack("<2I2d2I", 1, 1, master, 0, 0, 0x10002)
+    ident = "<56535472656571726561657100000000>"
+    return Effect("VST: ReaEQ (Cockos)", "reaeq.vst.so", 1919247729, ident, state)
+
+
+def limiter(plugin: Plugin) -> Effect:
+    """
+    The release of ReaLimit is a speed and not a time, keep its default value.
+    """
+    gain, _, _, _, output = plugin.values()[:5]
+    release = 0.17779  # 15 dB per second
+    state = struct.pack("<2I2d2IQd", 3, 0, -gain, output, 2, 2, 0, release)
+    ident = "<565354726C6D747265616C696D697400>"
+    return Effect("VST: ReaLimit (Cockos)", "realimit.vst.so", 1919708532, ident, state)

@@ -6,13 +6,12 @@ import math
 import re
 import struct
 
-from .song import Effect, Plugin, Song
+from .song import Effect, Plugin, vst3
 
 NAME = "Septima (chmaha)"
 FILE = "Septima.vst3"
 PLUGIN_ID = 1384197867
 CLASS_ID = "ABCDEF019182FAEB43686D685370746D"
-INPUTS = 4  # with the side-chain
 
 FIELDS = (
     "reverbTime size preDelay diffusion density modulation rolloff highTime "
@@ -87,21 +86,6 @@ UNKNOWN = {7: 0, 8: 100, 11: 1, 14: 100}
 SPACE_LEVEL = -10
 
 
-def floats(data: bytes, start: int, order: str) -> tuple[float, ...]:
-    return struct.unpack_from(f"{order}{(len(data) - start) // 4}f", data, start)
-
-
-def settings(data: bytes) -> tuple[int, str]:
-    """
-    Return the offset of the settings of a Logic plugin and their byte order.
-    """
-    for magic, order in (b"GAMETSPP", "<"), (b"EMAGPPST", ">"):
-        start = data.find(magic)
-        if start >= 0:
-            return start + 16, order
-    raise ValueError("settings not found")
-
-
 def levels(dry: float, wet: float) -> dict[str, float]:
     """
     Septima has a single mix control. Below 50% it reduces the reverb, above it
@@ -115,13 +99,12 @@ def levels(dry: float, wet: float) -> dict[str, float]:
     return {"mix": quietest if wet < dry else 100 - quietest, "output": output}
 
 
-def algorithmic(plugin: Plugin) -> dict[str, float]:
+def algorithmic(plugin: Plugin) -> Effect:
     """
     GoldVerb and PlatinumVerb. The meaning of the settings comes from their range
     and from the values of presets such as "Church" or "Small Hall".
     """
-    start, order = settings(plugin.data)
-    values = floats(plugin.data, start, order)
+    values = plugin.values()
     params = dict(zip(FIELDS, HALL))
     params |= {"preDelay": values[1], "size": values[2], "reverbTime": values[8]}
     wet = values[0] / 100
@@ -133,15 +116,15 @@ def algorithmic(plugin: Plugin) -> dict[str, float]:
         params["rolloff"] = values[12]
         if len(values) >= 20:
             dry, wet = values[18] / 100, values[19] / 100
-    return params | levels(dry, wet)
+    return effect(params | levels(dry, wet))
 
 
-def convolution(plugin: Plugin, warnings: list[str]) -> dict[str, float]:
+def convolution(plugin: Plugin, warnings: list[str]) -> Effect:
     """
     Space Designer. Only the name of the impulse response is in the song, it
     starts with the approximate duration of the reverb.
     """
-    start, order = settings(plugin.data)
+    start, _ = plugin.settings()
     name = plugin.data[start + 3 : start + 3 + plugin.data[start + 2]].decode("latin-1")
     m = re.match(r"(\d+\.\d)s[ _](.*)\.SDIR", name)
     if not m:
@@ -149,7 +132,7 @@ def convolution(plugin: Plugin, warnings: list[str]) -> dict[str, float]:
     space = next(s for word, s in SPACES if re.search(word, f" {m[2]}".lower()))
     if space is None:
         raise ValueError(f"impulse response {name!r} is an effect")
-    values = floats(plugin.data, start + 56, order)
+    values = plugin.values(56)
     if any(round(values[i], 1) != usual for i, usual in UNKNOWN.items()):
         warnings.append(f"{name}: some settings are ignored")
     dry, wet = (
@@ -157,7 +140,8 @@ def convolution(plugin: Plugin, warnings: list[str]) -> dict[str, float]:
         for level in (values[5], values[6] - SPACE_LEVEL)
     )
     decay = DECAYS.get(f"{m[1]}s {m[2]}".replace("_", " "), float(m[1]))
-    return dict(zip(FIELDS, space)) | {"reverbTime": decay} | levels(dry, wet)
+    params = dict(zip(FIELDS, space)) | {"reverbTime": decay}
+    return effect(params | levels(dry, wet))
 
 
 def state(params: dict[str, float]) -> bytes:
@@ -172,23 +156,7 @@ def state(params: dict[str, float]) -> bytes:
     return struct.pack("<2I", 0x21324356, len(data) - 1) + data
 
 
-def convert_song(song: Song):
-    for track in song.tracks:
-        for plugin in track.plugins:
-            warnings: list[str] = []
-            try:
-                if plugin.name in ("GoldVerb", "PtVerb", "Pt-Verb"):
-                    params = algorithmic(plugin)
-                elif plugin.name in ("SpaceDsn", "Space Dsn", "Space D"):
-                    params = convolution(plugin, warnings)
-                else:
-                    continue
-            except (ValueError, IndexError, struct.error) as e:
-                warnings.append(f"reverb not converted, {e}")
-            else:
-                track.effects.append(
-                    Effect(
-                        NAME, FILE, PLUGIN_ID, CLASS_ID, state(params), INPUTS, plugin
-                    )
-                )
-            song.warnings += [f"{track.name}: {w}" for w in warnings]
+def effect(params: dict[str, float]) -> Effect:
+    return vst3(
+        NAME, FILE, PLUGIN_ID, CLASS_ID, state(params), inputs=4
+    )  # with the side-chain

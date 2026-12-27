@@ -97,20 +97,23 @@ def pins(count: int) -> bytes:
 
 
 def write_effect(effect: Effect) -> list[str]:
-    chunk = struct.pack("<2I", len(effect.state), 1) + effect.state + bytes(8)
     head = struct.pack("<2I", effect.plugin_id, 0xFEED5EEE)
     head += pins(effect.inputs) + pins(2)
-    head += struct.pack("<3I", len(chunk), 1, 0xFFFF)
-    kind = "VST3" if effect.inputs else "VST3i"
-    ident = f"{effect.plugin_id}{{{effect.class_id}}}"
+    head += struct.pack("<3I", len(effect.state), 1, effect.flags)
     return [
         "BYPASS 0 0 0",
-        f'<VST "{kind}: {effect.name}" {effect.file} 0 "" {ident} ""',
+        f'<VST "{effect.name}" {effect.file} 0 "" {effect.plugin_id}{effect.ident} ""',
         *encode(head),
-        *encode(chunk),
+        *encode(effect.state),
         *encode(bytes(6)),
         ">",
     ]
+
+
+def write_effects(tag: str, effects: list[Effect]) -> list[str]:
+    if not effects:
+        return []
+    return [f"<{tag}", *(line for e in effects for line in write_effect(e)), ">"]
 
 
 def write_track(song: Song, track: Track) -> list[str]:
@@ -139,13 +142,8 @@ def write_track(song: Song, track: Track) -> list[str]:
             for tick, value in points:
                 lines.append(f"PT {song.seconds(tick):.12f} {sign * value:.8f} 0")
             lines.append(">")
-    effects = [sfizz.effect(track.sfz)] if track.sfz else []
-    effects += track.effects
-    if effects:
-        lines.append("<FXCHAIN")
-        for effect in effects:
-            lines += write_effect(effect)
-        lines.append(">")
+    instrument = [sfizz.effect(track.sfz)] if track.sfz else []
+    lines += write_effects("FXCHAIN", instrument + track.effects)
     for item in track.items:
         lines += write_item(song, item)
     return lines + [">"]
@@ -179,6 +177,7 @@ def write(song: Song) -> str:
         lines.append(
             f"MASTER_VOLUME {song.master.volume:.8f} {song.master.pan:.6f} -1 -1 1"
         )
+        lines += write_effects("MASTERFXLIST", song.master.effects)
     if len(song.tempos) > 1 or len(song.meters) > 1:
         lines += tempo_envelope(song)
     for i, (tick, name) in enumerate(song.markers, 1):

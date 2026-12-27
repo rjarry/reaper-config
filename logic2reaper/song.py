@@ -2,6 +2,7 @@
 Neutral song model. All positions and lengths are in ticks unless specified.
 """
 
+import struct
 from bisect import bisect_right
 from dataclasses import dataclass, field
 
@@ -54,20 +55,45 @@ class Plugin:
     vendor: str
     data: bytes = field(repr=False, default=b"")
 
+    def settings(self) -> tuple[int, str]:
+        """
+        Return the offset of the settings of a Logic plugin and their byte order.
+        """
+        for magic, order in (b"GAMETSPP", "<"), (b"EMAGPPST", ">"):
+            start = self.data.find(magic)
+            if start >= 0:
+                return start + 16, order
+        raise ValueError("settings not found")
+
+    def values(self, skip: int = 0) -> tuple[float, ...]:
+        start, order = self.settings()
+        count = (len(self.data) - start - skip) // 4
+        return struct.unpack_from(f"{order}{count}f", self.data, start + skip)
+
 
 @dataclass
 class Effect:
     """
-    VST3 plugin with its state, used in place of a plugin of Logic.
+    VST plugin with its state, used in place of a plugin of Logic.
     """
 
     name: str
     file: str
     plugin_id: int
-    class_id: str
+    ident: str
     state: bytes = field(repr=False)
-    inputs: int = 0
+    inputs: int = 2
+    flags: int = 0x100000
     source: Plugin | None = None
+
+
+def vst3(
+    name: str, file: str, plugin_id: int, class_id: str, state: bytes, inputs: int
+) -> Effect:
+    kind = "VST3" if inputs else "VST3i"
+    state = struct.pack("<2I", len(state), 1) + state + bytes(8)
+    ident = f"{{{class_id}}}"
+    return Effect(f"{kind}: {name}", file, plugin_id, ident, state, inputs, 0xFFFF)
 
 
 @dataclass

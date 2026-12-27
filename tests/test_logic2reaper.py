@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-from logic2reaper import legacy, logicx, lso, projectdata, rpp, septima
+from logic2reaper import cockos, effects, legacy, logicx, lso, projectdata, rpp
 from logic2reaper.song import AudioItem, MidiItem, Note, Plugin, Song, Track
 
 
@@ -341,8 +341,8 @@ class SeptimaTest(unittest.TestCase):
     def convert(self, name: str, data: bytes) -> tuple[dict[str, str], list[str]]:
         track = Track("t", plugins=[Plugin(0, name, "", "EMAG", data)])
         song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
-        septima.convert_song(song)
-        xml = track.effects[0].state[8:-1].decode() if track.effects else "<x/>"
+        effects.convert_song(song)
+        xml = track.effects[0].state[16:-9].decode() if track.effects else "<x/>"
         return ElementTree.fromstring(xml).attrib, song.warnings
 
     def test_platinum_verb(self):
@@ -373,8 +373,30 @@ class SeptimaTest(unittest.TestCase):
         params, warnings = self.space_designer(b"Snare.wav", 0)
         self.assertEqual(params, {})
         self.assertEqual(
-            warnings, ["t: reverb not converted, impulse response 'Snare.wav'"]
+            warnings, ["t: SpaceDsn not converted, impulse response 'Snare.wav'"]
         )
+
+
+class CockosTest(unittest.TestCase):
+    def test_equalizer(self):
+        values = [0.0, 1000, 0, 0.71] * 8 + [6.0, 0, 0, 0, 0]
+        values[0:4] = [1, 80, 4, 0.7071]
+        values[8:12] = [1, 500, -6, 1.4142]
+        values[24:28] = [1, 5000, 0, 1]  # no effect
+        data = b"GAMETSPP" + bytes(8) + struct.pack("<37f", *values)
+        warnings: list[str] = []
+        plugin = Plugin(0, "Channel EQ", "", "EMAG", data)
+        effect = cockos.equalizer(plugin, warnings)
+        self.assertEqual(warnings, [])
+        self.assertEqual(struct.unpack_from("<2I", effect.state), (33, 3))
+        bands = list(struct.iter_unpack("<2I3dB", effect.state[8 : 8 + 3 * 33]))
+        kinds = [(kind, freq) for kind, _, freq, *_ in bands]
+        self.assertEqual(kinds, [(4, 80), (4, 80), (8, 500)])
+        self.assertAlmostEqual(bands[2][3], 0.501, 3)
+        self.assertAlmostEqual(bands[2][4], 1, 3)
+        # Butterworth filter of the fourth order
+        self.assertAlmostEqual(cockos.bandwidth(0.5412), bands[0][4], 3)
+        self.assertAlmostEqual(cockos.bandwidth(1.3066), bands[1][4], 3)
 
 
 class RppTest(unittest.TestCase):
