@@ -139,6 +139,10 @@ their filter, drive, FM and modulations: these are estimates, check them by ear.
 FM and LFOs that follow the tempo in ES1, and the waveforms of the modulator of EFM1
 are reported and not converted.
 
+ES2 becomes Surge XT too. Its manual documents the depths of the modulations, but the
+detuning of doubled notes is an estimate. The Digiwaves become triangles. The distortion
+and the modulations that Surge XT cannot do are reported and not converted.
+
 Songs do not seem to tell which plugins are bypassed: disable the effects that you
 do not want.
 
@@ -216,7 +220,7 @@ glide, unison, random selection, conditional groups and the modulation matrix
 - [tonewerk](https://github.com/Michi71/ToneWerk), Rhodes, Wurlitzer, Clavinet
   and piano instruments, replaces EVP88 and EVD6
 - [surge-xt](https://github.com/surge-synthesizer/surge), a synthesizer,
-  replaces ES1 and EFM1
+  replaces ES1, ES2 and EFM1
 - [dexed](https://github.com/asb2m10/dexed), an FM synthesizer that loads the
   sound banks of the DX7
 

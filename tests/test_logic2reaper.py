@@ -567,6 +567,53 @@ class InstrumentsTest(unittest.TestCase):
         self.assertEqual(params["a_pitch"][0].attrib["depth"], "-1.000000")
         self.assertEqual(len(warnings), 1)
 
+    def test_es2(self):
+        # PWM oscillators 2 and 3, sine level, and a filter opened by the velocity
+        values = [0.0] * 137
+        values[2:5] = 12, 0, 2
+        values[7], values[10] = -12, 2
+        values[12:17] = 0, 4, 0, 28, 0
+        values[17:22] = 12, -4, 0, 5, 0
+        values[22], values[23], values[25] = 0.5, 0.2887, 1
+        values[30:33], values[35] = (2, 1, 0.5), 0.125
+        values[37:42] = 3, 16, 2, 0.1, 0.6  # envelope 2 to cutoff 2
+        values[42:47] = 0, 1, 3, 0, 0.28  # vibrato with the wheel
+        values[47:52] = 6, 16, 0, 0.5, 0.5  # key tracking
+        values[52:57] = 5, 16, 0, 0.1, 0.1  # constant
+        values[89], values[91], values[99], values[108] = 4, 1, 1000, 1
+        values[121] = values[122] = values[128] = 1
+        patch, warnings = self.convert("ES2", b"EMAGPPST", *values)
+        params = patch.find("parameters")
+        found = {p.tag: float(p.attrib["value"]) for p in params}
+        expected = {"polylimit": 6, "a_polymode": 0, "a_osc2_param6": 2}
+        # the unused first oscillator plays the sine
+        expected |= {"a_osc1_type": 1, "a_osc1_octave": -1, "a_level_o1": 0.5}
+        expected |= {"a_osc2_param1": 1, "a_osc2_param3": 0.4, "a_osc2_pitch": 0.04}
+        expected |= {"a_osc3_param0": 1, "a_osc3_octave": 1, "a_osc3_pitch": -0.04}
+        expected |= {"a_filter1_type": 0, "a_filter2_type": 10, "a_env2_decay": 0}
+        expected |= {"a_lfo0_shape": 6, "a_lfo1_shape": 1, "a_lfo1_rate": 2}
+        for name, value in expected.items():
+            self.assertAlmostEqual(found[name], value, 6, name)
+        self.assertAlmostEqual(found["a_level_o2"], 0.5 ** (1 / 3), 3)
+        self.assertAlmostEqual(found["a_filter2_cutoff"], 18.28, 2)
+        routes = {
+            (p.tag, int(r.attrib["source"])): float(r.attrib["depth"])
+            for p in params
+            for r in p
+        }
+        expected = {
+            ("a_filter2_cutoff", 16): 12,
+            ("a_filter2_cutoff", 17): 60,
+            ("a_filter2_cutoff", 2): 12,
+            ("a_lfo0_magnitude", 1): 1,
+            ("a_lfo1_magnitude", 6): 1,
+            ("a_pitch", 18): 1,
+        }
+        self.assertEqual(routes.keys(), expected.keys())
+        for route, depth in expected.items():
+            self.assertAlmostEqual(routes[route], depth, 5, route)
+        self.assertEqual(len(warnings), 1)
+
 
 class CompressorsTest(unittest.TestCase):
     def convert(self, name: str, data: bytes) -> tuple[list[dict[str, float]], list]:
