@@ -96,21 +96,20 @@ def pins(count: int) -> bytes:
     return struct.pack(f"<I{count}Q", count, *(1 << i for i in range(count)))
 
 
-def write_effect(effect: Effect) -> list[str]:
+def write_plugin(effect: Effect) -> list[str]:
     if effect.sliders:
         values = [f"{v:.6g}" for v in effect.sliders]
         values += ["-"] * (64 - len(values))
-        return ["BYPASS 0 0 0", f'<JS {effect.file} ""', " ".join(values), ">"]
+        return [f'<JS {effect.file} ""', " ".join(values), ">"]
     if effect.name.startswith("LV2"):
         text = effect.state.decode().replace("\n", "\nn|")
         lines = [f'<LV2 "{effect.name}" {effect.file} ""', "<STATE"]
         lines += [f"<S {effect.file}#state 3", *f" |{text}".split("\n")]
-        return ["BYPASS 0 0 0", *lines, ">", ">", ">"]
+        return [*lines, ">", ">", ">"]
     head = struct.pack("<2I", effect.plugin_id, 0xFEED5EEE)
     head += pins(effect.inputs) + pins(2)
     head += struct.pack("<3I", len(effect.state), effect.chunk, effect.flags)
     return [
-        "BYPASS 0 0 0",
         f'<VST "{effect.name}" {effect.file} 0 "" {effect.plugin_id}{effect.ident} ""',
         *encode(head),
         *encode(effect.state),
@@ -119,10 +118,29 @@ def write_effect(effect: Effect) -> list[str]:
     ]
 
 
-def write_effects(tag: str, effects: list[Effect]) -> list[str]:
+def write_effect(song: Song, effect: Effect) -> list[str]:
+    source = effect.source
+    lines = [f"BYPASS {int(source is not None and source.bypass)} 0 0"]
+    lines += write_plugin(effect)
+    for param, points in effect.envelopes.items():
+        lines += [f"<PARMENV {param} 0 1 0.5", "ACT 1 -1", "VIS 1 1 1"]
+        lines += [f"PT {song.seconds(tick):.12f} {v:.8f} 0" for tick, v in points]
+        lines.append(">")
+    if source and source.bypass_points:
+        # REAPER finds the parameter by its name, whatever the number
+        lines += ["<PARMENV 0:bypass 0 1 0.5", "ACT 1 -1", "VIS 1 1 1"]
+        lines += [
+            f"PT {song.seconds(tick):.12f} {int(bypass)} 1"
+            for tick, bypass in source.bypass_points
+        ]
+        lines.append(">")
+    return lines
+
+
+def write_effects(song: Song, tag: str, effects: list[Effect]) -> list[str]:
     if not effects:
         return []
-    return [f"<{tag}", *(line for e in effects for line in write_effect(e)), ">"]
+    return [f"<{tag}", *(x for e in effects for x in write_effect(song, e)), ">"]
 
 
 def write_track(song: Song, track: Track) -> list[str]:
@@ -152,7 +170,7 @@ def write_track(song: Song, track: Track) -> list[str]:
                 lines.append(f"PT {song.seconds(tick):.12f} {sign * value:.8f} 0")
             lines.append(">")
     instrument = [sfizz.effect(track.sfz)] if track.sfz else []
-    lines += write_effects("FXCHAIN", instrument + track.effects)
+    lines += write_effects(song, "FXCHAIN", instrument + track.effects)
     for item in track.items:
         lines += write_item(song, item)
     return lines + [">"]
@@ -186,7 +204,7 @@ def write(song: Song) -> str:
         lines.append(
             f"MASTER_VOLUME {song.master.volume:.8f} {song.master.pan:.6f} -1 -1 1"
         )
-        lines += write_effects("MASTERFXLIST", song.master.effects)
+        lines += write_effects(song, "MASTERFXLIST", song.master.effects)
     if len(song.tempos) > 1 or len(song.meters) > 1:
         lines += tempo_envelope(song)
     for i, (tick, name) in enumerate(song.markers, 1):

@@ -37,10 +37,20 @@ def cut(kind: int, freq: float, order: int, q: float) -> list[tuple]:
     return bands
 
 
+def frequency(freq: float) -> float:
+    """
+    Parameter of ReaEQ for the frequency of a band. Its scale was measured.
+    """
+    return math.log(1 + 400 * (freq - 20) / 23980) / math.log(401)
+
+
 def equalizer(plugin: Plugin, warnings: list[str]) -> Effect:
     values = plugin.values()
     bands: list[tuple] = []
+    envelopes = {}
+    automation = dict(plugin.automation)
     for i, kind in enumerate(BANDS):
+        first = len(bands)
         enabled, freq, gain, q = values[4 * i : 4 * i + 4]
         if not enabled:
             continue
@@ -52,12 +62,25 @@ def equalizer(plugin: Plugin, warnings: list[str]) -> Effect:
             # ReaEQ does not have shelves with a higher Q
             width = min(4, 0.7 / q) if kind != BELL else bandwidth(q)
             bands.append((kind, freq, 10 ** (gain / 20), width))
+        if points := automation.pop(4 * i + 1, None):
+            for band in range(first, len(bands)):
+                envelopes[3 * band] = [
+                    (t, frequency(20 * 1000 ** (v / 127))) for t, v in points
+                ]
+    if automation:
+        warnings.append("some automation of the equalizer is ignored")
     if any(values[i] != usual for i, usual in UNKNOWN.items()):
         warnings.append("some settings of the equalizer are ignored")
+    effect = reaeq(bands, values[MASTER_GAIN])
+    effect.envelopes = envelopes
+    return effect
+
+
+def reaeq(bands: list[tuple], gain: float) -> Effect:
     state = struct.pack("<2I", 33, len(bands))
     for kind, freq, factor, width in bands:
         state += struct.pack("<2I3dB", kind, 1, freq, factor, width, 1)
-    master = 10 ** (values[MASTER_GAIN] / 20)
+    master = 10 ** (gain / 20)
     state += struct.pack("<2I2d2I", 1, 1, master, 0, 0, 0x10002)
     ident = "<56535472656571726561657100000000>"
     return Effect("VST: ReaEQ (Cockos)", "reaeq.vst.so", 1919247729, ident, state)

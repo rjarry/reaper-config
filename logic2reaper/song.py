@@ -54,6 +54,13 @@ class Plugin:
     preset: str
     vendor: str
     data: bytes = field(repr=False, default=b"")
+    bypass: bool = False
+    # (tick, bypassed)
+    bypass_points: list[tuple[int, bool]] = field(default_factory=list, repr=False)
+    # (tick, 0..127) by number of parameter
+    automation: dict[int, list[tuple[int, int]]] = field(
+        default_factory=dict, repr=False
+    )
 
     def settings(self) -> tuple[int, str]:
         """
@@ -92,6 +99,8 @@ class Effect:
     flags: int = 0x100000
     chunk: bool = True  # or only the values of the parameters
     sliders: list[float] = field(default_factory=list)
+    # (tick, 0..1) by number of parameter
+    envelopes: dict[int, list[tuple[int, float]]] = field(default_factory=dict)
     source: Plugin | None = None
 
 

@@ -134,7 +134,8 @@ it.
 
 The electric pianos (EVP88) and the clavinet (EVD6) become ToneWerk. The model, volume,
 equalizer, drive, release, tremolo, chorus and phaser of EVP88 are converted. The
-wah, the modulation and the pickups of EVD6 are not. ToneWerk needs a few seconds after
+clavinet is lowered by one octave, like in Logic. The wah, the modulation and the
+pickups of EVD6 are not converted. ToneWerk needs a few seconds after
 the song is open before it makes any sound.
 
 The ES1 and EFM1 synthesizers become Surge XT. Logic does not document the units of
@@ -158,14 +159,15 @@ operators that go through it are only made quieter. The strength of the modulati
 speed of the LFOs and most waveforms are estimates. The effects, pitch envelope,
 portamento, noise and saturator are ignored.
 
-Songs do not seem to tell which plugins are bypassed: disable the effects that you
-do not want.
+Plugins that are bypassed in the song are bypassed in the project too. The automation of
+the bypass and of the frequencies of Channel EQ is converted, the one of the other
+settings is not.
 
 Not converted yet:
 
 - plugins and instruments other than the ones above, they are only listed
 - fade and crossfade shapes
-- plugin automation
+- automation of the other plugins
 
 ### EXS24 tracks
 

@@ -2,6 +2,7 @@
 Convert the records of a Logic Pro X song into the neutral song model.
 """
 
+import math
 import re
 from collections import Counter
 from pathlib import Path
@@ -32,6 +33,7 @@ OUTPUT = 0x4C
 NO_OUTPUT = 0xFFFF
 MIXER = 0x240000  # strips and plugins of the main audio driver
 UNITY = 90  # fader value for 0 dB
+BYPASS = 56  # automated parameter of a channel that bypasses its first plugin
 DYNAMICS = {0: 1.0, 6: 1.0, 8: 1.12, 10: 1.5, 12: 2.0, 14: 4.0, 16: 4.0, 18: 4.0}
 CONTAINERS = (b"EVAW", b"FFIA", b"ffac", b" A4M")
 
@@ -53,7 +55,12 @@ def cstr(b: bytes) -> str:
 
 
 def panning(value: int) -> float:
-    return max(-1.0, (value - 64) / 63)
+    """
+    REAPER lowers the other side in a straight line. Logic does it with the same curve
+    as the one of its faders, measured on a stereo track.
+    """
+    pan = max(-1.0, (value - 64) / 63)
+    return math.copysign(1 - (1 - abs(pan)) ** 2, pan)
 
 
 def rtf_text(rtf: str) -> str:
@@ -140,6 +147,7 @@ class Importer:
             preset=cstr(p[0x0E:0x4E]),
             vendor=p[0x84:0x88][::-1].decode("latin-1"),
             data=p,
+            bypass=u16(p, 0x70) != 0,
         )
 
     def find_audio(self, name: str) -> str:
@@ -450,29 +458,38 @@ class Importer:
                 item.loop = min(item.loop, stop - item.tick)
 
     def automation(self, channels: dict[int, list[Track]]):
-        ignored = 0
         for root in self.sequences.values():
             for ev in root.events if root.name == "Automation" else []:
                 seq = self.sequences.get((0x17, u32(ev, 0x20) // 4))
                 if ev[0] != 0x20 or seq is None or seq.name != "*Automation":
                     continue
                 volume, pan = [], []
+                params: dict[tuple[int, int], list[tuple[int, int]]] = {}
                 for e in seq.events:
                     tick = max(0, u32(e, 4) - EVENT_ORIGIN)
+                    value = e[0x0B] & 0x7F  # the high bit is set inside of ramps
                     if e[0] == 0xB0 and e[0x0C] == 7:
-                        volume.append((tick, (e[0x0B] / UNITY) ** 2))
+                        volume.append((tick, (value / UNITY) ** 2))
                     elif e[0] == 0xB0 and e[0x0C] == 10:
-                        pan.append((tick, panning(e[0x0B])))
-                    else:
-                        ignored += 1
+                        pan.append((tick, panning(value)))
+                    elif e[0] >> 4 == 5:
+                        params.setdefault((e[0] & 15, e[0x0C]), []).append(
+                            (tick, value)
+                        )
                 tracks = channels.get(u32(ev, 0x10), [])
                 if not tracks and seq.events:
                     self.warnings.append("automation of a channel without track")
                 for track in tracks:
                     track.volume_points = volume
                     track.pan_points = pan
-        if ignored:
-            self.warnings.append(f"{ignored} plugin automation events ignored")
+                    for p in track.plugins:
+                        switch = params.get((0, BYPASS + p.slot), [])
+                        p.bypass_points = [(t, v != 0) for t, v in switch]
+                        p.automation = {
+                            n: v
+                            for (slot, n), v in params.items()
+                            if slot == p.slot + 1
+                        }
 
 
 def load(path: str | Path) -> Song:

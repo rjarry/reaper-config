@@ -412,6 +412,50 @@ class CockosTest(unittest.TestCase):
         self.assertAlmostEqual(cockos.bandwidth(1.3066), bands[1][4], 3)
 
 
+class AutomationTest(unittest.TestCase):
+    def event(self, status: int, tick: int, number: int, value: int) -> bytes:
+        data = struct.pack(
+            "<BxxxIxxxBB3x", status, tick + projectdata.EVENT_ORIGIN, value, number
+        )
+        return data
+
+    def test_import(self):
+        # a ramp on the volume and a filter which is only active for one beat
+        events = [
+            self.event(0xB0, 0, 7, 45),
+            self.event(0xB0, 480, 7, 0x80 | 90),
+            self.event(0x50, 0, 57, 1),
+            self.event(0x50, 960, 57, 0),
+            self.event(0x52, 0, 29, 0x80 | 127),
+        ]
+        root = struct.pack("<B15xI12xI", 0x20, 3, 4 * 9)
+        importer = logicx.Importer("", [])
+        importer.sequences = {
+            (0x17, 1): mock.Mock(events=[root]),
+            (0x17, 9): mock.Mock(events=events),
+        }
+        importer.sequences[0x17, 1].name = "Automation"
+        importer.sequences[0x17, 9].name = "*Automation"
+        values = [0.0] * 37
+        values[28:32] = [1, 360, 4, 0.71]
+        data = b"GAMETSPP" + bytes(8) + struct.pack("<37f", *values)
+        plugin = Plugin(1, "ChanEQ", "", "EMAG", data, bypass=True)
+        track = Track("t", plugins=[plugin])
+        importer.automation({3: [track]})
+        self.assertEqual(track.volume_points, [(0, 0.25), (480, 1)])
+        self.assertEqual(plugin.bypass_points, [(0, True), (960, False)])
+        self.assertEqual(plugin.automation, {29: [(0, 127)]})
+
+        song = Song("s", [(0, 60.0)], [(0, 4, 4)], tracks=[track])
+        effects.convert_song(song)
+        lines = rpp.write_effect(song, track.effects[0])
+        self.assertEqual(lines[0], "BYPASS 1 0 0")
+        start = lines.index("<PARMENV 0 0 1 0.5")
+        self.assertRegex(lines[start + 3], r"^PT 0\.0+ 0\.9[67]")  # 20 kHz of 24
+        self.assertIn("<PARMENV 3 0 1 0.5", lines)  # steep cuts have two bands
+        self.assertEqual(lines[-2], "PT 1.000000000000 0 1")
+
+
 class AmpsTest(unittest.TestCase):
     def convert(self, name: str, preset: str, model: int, folder: str) -> tuple:
         values = [0] * 40
@@ -627,7 +671,7 @@ class InstrumentsTest(unittest.TestCase):
         song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
         effects.convert_song(song)
         self.assertEqual((item.notes[0].channel, item.notes[0].pitch), (0, 88))
-        lines = rpp.write_effect(track.effects[0])
+        lines = rpp.write_plugin(track.effects[0])
         self.assertIn("<S http://gareus.org/oss/lv2/b_synth#state 3", lines)
         self.assertIn(" |M upper.drawbar16=0", lines)
         expected = {"upper.drawbar8=95", "upper.drawbar4=127", "pedal.drawbar16=0"}
@@ -790,9 +834,9 @@ class CompressorsTest(unittest.TestCase):
         expected = [2, 3000, 0.5, 0, 1, 2, 50, 0, -20, 12.04, 2, 25, 0]
         for value, wanted in zip(band.sliders, expected, strict=True):
             self.assertAlmostEqual(value, wanted, 2)
-        lines = rpp.write_effect(band)
-        self.assertEqual(lines[1], '<JS reaper-config/band-dynamics.jsfx ""')
-        self.assertEqual(len(lines[2].split()), 64)
+        lines = rpp.write_plugin(band)
+        self.assertEqual(lines[0], '<JS reaper-config/band-dynamics.jsfx ""')
+        self.assertEqual(len(lines[1].split()), 64)
         values[23] = 2  # compress the same band
         track.plugins = [Plugin(0, "C1 comp", "", "", self.waves(*values))]
         track.effects = []

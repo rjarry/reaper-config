@@ -52,6 +52,15 @@ def upper_manual(track: Track, warnings: list[str]):
                 note.pitch = 85 + (note.pitch - 1) % 12
 
 
+def lower_octave(track: Track):
+    """
+    EVD6 sounds one octave below the notes, which is audible in the bounces of two songs.
+    """
+    for item in track.items:
+        for note in item.notes if isinstance(item, MidiItem) else ():
+            note.pitch = max(0, note.pitch - 12)
+
+
 def convert_song(song: Song):
     for track in song.tracks + ([song.master] if song.master else []):
         for plugin in track.plugins:
@@ -66,4 +75,6 @@ def convert_song(song: Song):
                 track.effects += effects
                 if plugin.name == "EVB3":
                     upper_manual(track, warnings)
+                elif plugin.name == "EVD6":
+                    lower_octave(track)
             song.warnings += [f"{track.name}: {w}" for w in warnings]
