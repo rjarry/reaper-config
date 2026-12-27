@@ -63,12 +63,16 @@ def equalizer(plugin: Plugin, warnings: list[str]) -> Effect:
     return Effect("VST: ReaEQ (Cockos)", "reaeq.vst.so", 1919247729, ident, state)
 
 
-def limiter(plugin: Plugin) -> Effect:
+def limit(threshold: float, ceiling: float) -> Effect:
     """
     The release of ReaLimit is a speed and not a time, keep its default value.
     """
-    gain, _, _, _, output = plugin.values()[:5]
     release = 0.17779  # 15 dB per second
-    state = struct.pack("<2I2d2IQd", 3, 0, -gain, output, 2, 2, 0, release)
+    state = struct.pack("<2I2d2IQd", 3, 0, threshold, ceiling, 2, 2, 0, release)
     ident = "<565354726C6D747265616C696D697400>"
     return Effect("VST: ReaLimit (Cockos)", "realimit.vst.so", 1919708532, ident, state)
+
+
+def limiter(plugin: Plugin) -> Effect:
+    gain, _, _, _, output = plugin.values()[:5]
+    return limit(-gain, output)

@@ -1,3 +1,4 @@
+import plistlib
 import struct
 import tempfile
 import unittest
@@ -5,7 +6,16 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-from logic2reaper import cockos, effects, legacy, logicx, lso, projectdata, rpp
+from logic2reaper import (
+    cockos,
+    compressors,
+    effects,
+    legacy,
+    logicx,
+    lso,
+    projectdata,
+    rpp,
+)
 from logic2reaper.song import AudioItem, MidiItem, Note, Plugin, Song, Track
 
 
@@ -397,6 +407,76 @@ class CockosTest(unittest.TestCase):
         # Butterworth filter of the fourth order
         self.assertAlmostEqual(cockos.bandwidth(0.5412), bands[0][4], 3)
         self.assertAlmostEqual(cockos.bandwidth(1.3066), bands[1][4], 3)
+
+
+class CompressorsTest(unittest.TestCase):
+    def convert(self, name: str, data: bytes) -> tuple[list[dict[str, float]], list]:
+        track = Track("t", plugins=[Plugin(0, name, "", "", data)])
+        song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
+        effects.convert_song(song)
+        states = [e.state for e in track.effects if "VST3" in e.name]
+        xml = [ElementTree.fromstring(state[16:-9]) for state in states]
+        params = [{p.attrib["id"]: float(p.attrib["value"]) for p in x} for x in xml]
+        return params, song.warnings
+
+    def logic(self, *values: float) -> bytes:
+        return b"EMAGPPST" + bytes(8) + struct.pack(f">{len(values)}f", *values)
+
+    def test_logic(self):
+        # threshold, ratio, attack, release, gain, knee, auto release, auto gain
+        data = self.logic(-20, 2, 10, 50, -1, 0.5, 1, 1, 0)
+        (params,), warnings = self.convert("Comp", data)
+        self.assertEqual(warnings, [])
+        expected = {"digital_threshold": -20, "digital_ratio": 2, "digital_attack": 10}
+        expected |= {"digital_release": 50, "digital_output": 9, "digital_knee": 6}
+        expected |= {"digital_adaptive": 1, "digital_mix": 100, "mode": 6}
+        self.assertLessEqual(expected.items(), params.items())
+
+    def test_logic_limiter(self):
+        values = [-20, 2, 10, 50, 0, 0.5, 0, 2, 0, 0, 0, -3, 1] + [0] * 11 + [80]
+        track = Track("t")
+        track.plugins = [Plugin(0, "Compressor", "", "EMAG", self.logic(*values))]
+        song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
+        effects.convert_song(song)
+        compressor, limiter = track.effects
+        self.assertIn(b'"digital_output" value="4"', compressor.state)
+        self.assertIn(b'"digital_mix" value="80"', compressor.state)
+        self.assertEqual(struct.unpack_from("<2d", limiter.state, 8), (-3, -3))
+
+    def waves(self, *values: float) -> bytes:
+        text = " ".join(map(str, values))
+        data = b"\0" * 12 + b"XXXXsetA" + f"""<PresetData Setup="SETUP_A">
+            <Parameters Type="RealWorld">{text}</Parameters>""".encode()
+        return b"header" + plistlib.dumps({"WavesData": data})
+
+    def test_waves(self):
+        data = self.waves(160, -12, 3, 0, 0, 0, 0, 0, 16, 4)
+        (params,), warnings = self.convert("RCompresso", data)
+        self.assertEqual(warnings, [])
+        expected = {"digital_threshold": -12, "digital_ratio": 4, "digital_attack": 16}
+        expected |= {"digital_release": 160, "digital_output": 3}
+        self.assertLessEqual(expected.items(), params.items())
+        (params,), warnings = self.convert(
+            "RVox (m)", self.waves(-8, -60, 130, 0, 0, 0, 0, -2)
+        )
+        self.assertEqual(warnings, ["t: gate of RVox (m) ignored"])
+        expected = {"thrA": -8, "thrB": -8, "mkA": 6, "outGain": -2, "mode": 0}
+        self.assertLessEqual(expected.items(), params.items())
+
+    def test_mjuc(self):
+        xml = b'<KlanghelmMJUCjr Compress="0.25" Makeup="0.5" Timing="0" Bypass="1"/>'
+        data = plistlib.dumps({"jucePluginState": b"VC2!" + bytes(4) + xml + b"\0"})
+        (params,), _ = self.convert("MJUCjr", data)
+        expected = {"inGain": 12, "thrA": -4, "outGain": 0, "bypass": 1, "relModeA": 2}
+        self.assertLessEqual(expected.items(), params.items())
+
+    def test_uad(self):
+        bank = bytes(20 + 112 + 32) + struct.pack("<6f", 1, 0.5, 0.5, 0.2, 0.2, 0.4)
+        data = plistlib.dumps({"data": bank, "program_num": 1})
+        (params,), warnings = self.convert("UAD Fairch", data)
+        self.assertEqual(warnings, ["t: levels of UAD Fairch are approximate"])
+        expected = {"inGain": 5, "thrA": -6, "thrB": -6, "relModeA": 4}
+        self.assertLessEqual(expected.items(), params.items())
 
 
 class RppTest(unittest.TestCase):

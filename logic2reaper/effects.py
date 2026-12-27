@@ -4,21 +4,21 @@ Replace the effects of Logic with other plugins.
 
 import struct
 
-from . import cockos, septima
+from . import cockos, compressors, septima
 from .song import Effect, Plugin, Song
 
 
-def convert(plugin: Plugin, warnings: list[str]) -> Effect | None:
+def convert(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     match plugin.name:
         case "GoldVerb" | "PtVerb" | "Pt-Verb":
-            return septima.algorithmic(plugin)
+            return [septima.algorithmic(plugin)]
         case "SpaceDsn" | "Space Dsn" | "Space D":
-            return septima.convolution(plugin, warnings)
+            return [septima.convolution(plugin, warnings)]
         case "ChanEQ" | "Channel EQ":
-            return cockos.equalizer(plugin, warnings)
+            return [cockos.equalizer(plugin, warnings)]
         case "Limiter" if plugin.vendor == "EMAG":
-            return cockos.limiter(plugin)
-    return None
+            return [cockos.limiter(plugin)]
+    return compressors.convert(plugin, warnings)
 
 
 def convert_song(song: Song):
@@ -26,11 +26,11 @@ def convert_song(song: Song):
         for plugin in track.plugins:
             warnings: list[str] = []
             try:
-                effect = convert(plugin, warnings)
+                effects = convert(plugin, warnings)
             except (ValueError, IndexError, struct.error) as e:
                 warnings.append(f"{plugin.name} not converted, {e}")
             else:
-                if effect:
-                    effect.source = plugin
-                    track.effects.append(effect)
+                if effects:
+                    effects[0].source = plugin
+                    track.effects += effects
             song.warnings += [f"{track.name}: {w}" for w in warnings]

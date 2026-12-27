@@ -84,6 +84,14 @@ Channel EQ becomes ReaEQ and Limiter becomes ReaLimit. ReaEQ has no cuts of 6 or
 dB per octave, the closest slope is used and reported. ReaLimit keeps its default
 release.
 
+Compressors become Multi-Comp, in its digital mode which has the same settings:
+the ones of Logic (with ReaLimit after it when their limiter is on), Renaissance
+Compressor and C1. UAD 1176LN uses the FET mode. MJUC jr, RVox, UAD LA2A and
+Fairchild become Unfairboy 067. The ratio of RVox and the threshold of MJUC jr are
+guesses. UAD plugins only store the position of
+the knobs, so set their levels by ear. The gates of C1 and RVox are reported and not
+converted.
+
 Songs do not seem to tell which plugins are bypassed: disable the effects that you
 do not want.
 
