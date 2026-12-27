@@ -104,9 +104,14 @@ Channel EQ becomes ReaEQ and Limiter becomes ReaLimit. ReaEQ has no cuts of 6 or
 dB per octave, the closest slope is used and reported. ReaLimit keeps its default
 release.
 
+Gain is a ReaEQ without bands. Distortion becomes the JSFX of REAPER with the same name,
+its curve is a guess. SubBass becomes "Sub bass", in `config/effects`. The wah of Guitar
+Rig 2 is an equalizer with a moving bell. Its amplifier is not converted.
+
 Compressors become Multi-Comp, in its digital mode which has the same settings:
 the ones of Logic (with ReaLimit after it when their limiter is on), Renaissance
-Compressor and C1. UAD 1176LN uses the FET mode and UAD LA2A the opto one. RVox uses
+Compressor and C1. The automatic gain of Silver Compressor was measured on the bounce of
+a song. UAD 1176LN uses the FET mode and UAD LA2A the opto one. RVox uses
 the classic VCA mode, followed by ReaLimit since it has a limiter. MJUC jr and UAD
 Fairchild become Unfairboy 067. The ratio of RVox and the threshold of MJUC jr are
 guesses. UAD plugins only store the position of the knobs, so set their levels by
@@ -160,8 +165,8 @@ speed of the LFOs and most waveforms are estimates. The effects, pitch envelope,
 portamento, noise and saturator are ignored.
 
 Plugins that are bypassed in the song are bypassed in the project too. The automation of
-the bypass and of the frequencies of Channel EQ is converted, the one of the other
-settings is not.
+the bypass, the frequencies of Channel EQ and the wah of Guitar Rig is converted, the one
+of the other settings is not.
 
 Not converted yet:
 

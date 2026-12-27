@@ -134,8 +134,13 @@ def logic(plugin: Plugin, warnings: list[str]) -> list[Effect]:
 
 
 def silver(plugin: Plugin, warnings: list[str]) -> list[Effect]:
+    """
+    The gain is always automatic. It was measured on three tracks of a song, by
+    comparison with the bounce.
+    """
     threshold, ratio, attack, release = plugin.values()[:4]
-    return [digital(threshold, ratio, attack, release)]
+    gain = 0.8 * makeup(threshold, ratio)
+    return [digital(threshold, ratio, attack, release, gain)]
 
 
 def properties(plugin: Plugin) -> dict:
@@ -215,7 +220,7 @@ def vox(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     if gate > -80:
         warnings.append(f"gate of {plugin.name} is approximate")
         effects.append(cockos.gate(gate, -3, -12, 1, 50, 130))
-    ratio = 4
+    ratio = 2
     params = {
         "mode": VCA,
         "vca_threshold": max(-38, threshold),

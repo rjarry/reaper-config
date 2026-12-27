@@ -4,8 +4,27 @@ Replace the effects and the instruments of Logic with other plugins.
 
 import struct
 
-from . import amps, cockos, compressors, es2, fm7, organs, pianos, septima, synths
+from . import (
+    amps,
+    cockos,
+    compressors,
+    es2,
+    fm7,
+    guitarrig,
+    organs,
+    pianos,
+    septima,
+    synths,
+)
 from .song import Effect, MidiItem, Plugin, Song, Track
+
+
+def subbass(plugin: Plugin) -> Effect:
+    return Effect(
+        "JS: Sub bass",
+        "reaper-config/sub-bass.jsfx",
+        sliders=list(plugin.values()[:9]),
+    )
 
 
 def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
@@ -16,6 +35,14 @@ def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
             return [septima.convolution(plugin, warnings)]
         case "ChanEQ" | "Channel EQ":
             return [cockos.equalizer(plugin, warnings)]
+        case "Gain" if plugin.vendor == "EMAG":
+            return [cockos.gain(plugin, warnings)]
+        case "Dist":
+            return cockos.distortion(plugin)
+        case "SubBass":
+            return [subbass(plugin)]
+        case "GuitarRig2":
+            return guitarrig.wah(plugin, warnings)
         case "Limiter" if plugin.vendor == "EMAG":
             return [cockos.limiter(plugin)]
         case "Gate" | "Noise Gate" if plugin.vendor == "EMAG":

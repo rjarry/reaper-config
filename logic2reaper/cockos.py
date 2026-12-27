@@ -76,6 +76,23 @@ def equalizer(plugin: Plugin, warnings: list[str]) -> Effect:
     return effect
 
 
+def gain(plugin: Plugin, warnings: list[str]) -> Effect:
+    values = plugin.values()
+    if any(values[1:4]):
+        warnings.append("only the level of Gain is converted")
+    return reaeq([], values[0])
+
+
+def distortion(plugin: Plugin) -> list[Effect]:
+    """
+    The curve is a guess: the sound is rounded in the last 6 dB.
+    """
+    drive, tone, output = plugin.values()[:3]
+    clip = Effect("JS: Distortion", "guitar/distortion", sliders=[drive, 1, -6, 2])
+    bands = cut(HIGH_CUT, tone, 2, math.sqrt(0.5)) if tone < 20000 else []
+    return [clip, reaeq(bands, output)]
+
+
 def reaeq(bands: list[tuple], gain: float) -> Effect:
     state = struct.pack("<2I", 33, len(bands))
     for kind, freq, factor, width in bands:

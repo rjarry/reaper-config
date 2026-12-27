@@ -1,0 +1,59 @@
+desc:Sub bass
+// Copyright (c) 2026 Robin Jarry
+// Two generators, like SubBass of Logic: each one keeps a band of the input and adds
+// a sine whose frequency is the one of that band divided by a ratio.
+
+slider1:100<0,200,0.1>Dry (%)
+slider2:50<0,100,0.1>Mix of the high and low generators (%)
+slider3:2<1,8,0.01>High ratio
+slider4:2<1,8,0.01>Low ratio
+slider5:82<20,500,1>High center (Hz)
+slider6:0.2<0.05,3,0.01>High bandwidth (octaves)
+slider7:59<20,500,1>Low center (Hz)
+slider8:0.43<0.05,3,0.01>Low bandwidth (octaves)
+slider9:50<0,200,0.1>Wet (%)
+
+@init
+function band(freq width) local(w a) instance(b0 a1 a2) (
+	w = 2 * $pi * freq / srate;
+	a = sin(w) * 0.5 * (2 ^ (width / 2) - 2 ^ (-width / 2));
+	b0 = a / (1 + a);
+	a1 = -2 * cos(w) / (1 + a);
+	a2 = (1 - a) / (1 + a);
+);
+
+function sub(x) local(y) instance(b0 a1 a2 x1 x2 y1 y2 count period level phase ratio center) global(smooth srate) (
+	y = b0 * (x - x2) - a1 * y1 - a2 * y2;
+	x2 = x1;
+	x1 = x;
+	count += 1;
+	y > 0 && y1 <= 0 ? (
+		// ignore the noise of a silent input
+		count > srate / center / 4 && count < srate / center * 4 ? period = count;
+		count = 0;
+	);
+	y2 = y1;
+	y1 = y;
+	level += (abs(y) * $pi / 2 - level) * smooth;
+	period > 0 ? phase += 2 * $pi / (period * ratio);
+	phase > 2 * $pi ? phase -= 2 * $pi;
+	level * sin(phase);
+);
+
+@slider
+hi.band(slider5, slider6);
+lo.band(slider7, slider8);
+hi.ratio = max(1, slider3);
+lo.ratio = max(1, slider4);
+hi.center = slider5;
+lo.center = slider7;
+smooth = 1 - exp(-1 / (0.02 * srate));
+dry = slider1 / 100;
+wet = slider9 / 100;
+mix = slider2 / 100;
+
+@sample
+in = (spl0 + spl1) / 2;
+out = wet * ((1 - mix) * hi.sub(in) + mix * lo.sub(in));
+spl0 = dry * spl0 + out;
+spl1 = dry * spl1 + out;

@@ -1,3 +1,4 @@
+import base64
 import plistlib
 import struct
 import tempfile
@@ -13,6 +14,7 @@ from logic2reaper import (
     compressors,
     effects,
     fm7,
+    guitarrig,
     legacy,
     logicx,
     lso,
@@ -455,6 +457,21 @@ class AutomationTest(unittest.TestCase):
         self.assertIn("<PARMENV 3 0 1 0.5", lines)  # steep cuts have two bands
         self.assertEqual(lines[-2], "PT 1.000000000000 0 1")
 
+    def test_wah(self):
+        magic = b"bcR\xc7" + bytes(16)
+
+        def field(name: bytes, value: float) -> bytes:
+            limits = struct.pack("<2f", 0, 1)
+            return name + magic + limits + magic + struct.pack("<f", value)
+
+        state = base64.b64encode(field(b"LBP", 0.5) + field(b"Pd", 0.2))
+        data = b"<key>vstdata</key>\n<data>" + state + b"</data>"
+        plugin = Plugin(0, "GuitarRig2", "", "-NI-", data)
+        plugin.automation = {6: [(0, 0), (960, 127)]}
+        (effect,) = guitarrig.wah(plugin, [])
+        self.assertAlmostEqual(effect.envelopes[0][0][1], cockos.frequency(650))
+        self.assertAlmostEqual(effect.envelopes[0][1][1], cockos.frequency(4000))
+
 
 class AmpsTest(unittest.TestCase):
     def convert(self, name: str, preset: str, model: int, folder: str) -> tuple:
@@ -782,6 +799,10 @@ class CompressorsTest(unittest.TestCase):
         expected |= {"digital_adaptive": 1, "digital_mix": 100, "mode": 6}
         self.assertLessEqual(expected.items(), params.items())
 
+    def test_silver(self):
+        (params,), _ = self.convert("SilvComp", self.logic(-20, 2, 10, 50))
+        self.assertEqual(params["digital_output"], 8)
+
     def test_logic_limiter(self):
         values = [-20, 2, 10, 50, 0, 0.5, 0, 2, 0, 0, 0, -3, 1] + [0] * 11 + [80]
         track = Track("t")
@@ -810,7 +831,7 @@ class CompressorsTest(unittest.TestCase):
             "RVox (m)", self.waves(-8, -60, 130, 0, 0, 0, 0, -2)
         )
         self.assertEqual(warnings, ["t: gate of RVox (m) is approximate"])
-        expected = {"mode": 2, "vca_threshold": -8, "vca_release": 130, "vca_output": 4}
+        expected = {"mode": 2, "vca_threshold": -8, "vca_release": 130, "vca_output": 2}
         self.assertLessEqual(expected.items(), params.items())
 
     def test_c1(self):
