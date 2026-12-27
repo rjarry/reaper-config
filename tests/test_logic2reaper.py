@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from logic2reaper import legacy, logicx, projectdata, rpp
+from logic2reaper import legacy, logicx, lso, projectdata, rpp
 from logic2reaper.song import AudioItem, MidiItem, Note, Song, Track
 
 
@@ -189,6 +189,74 @@ def legacy_project(order: str) -> bytes:
     )
 
 
+def lso_project(order: str) -> bytes:
+    """
+    Same song as project(), in the oldest format, with a marker.
+    """
+
+    def seq(
+        name: bytes,
+        *evs: tuple[int, int],
+        rows: bytes = b"",
+        length: int = 0,
+        color: int = 0,
+    ) -> bytes:
+        head = bytearray(0xB2)
+        struct.pack_into(order + "H", head, 0, 0xB2 + len(rows))
+        struct.pack_into(order + "HH", head, 0x20, color << 8, len(rows))
+        struct.pack_into(order + "I", head, 0x50, length << 8)
+        head[0x2D : 0x2D + len(name)] = name
+        evs += ((0x7FFFFFF1, 0),)
+        return head + rows + b"".join(struct.pack(order + "IH", *e) for e in evs)
+
+    def back(value: int) -> int:
+        return -value & 0xFFFFFFFF
+
+    placement = (
+        ((34560 + 3840) << 8 | 0x20, 0x210),  # looped, unused flag
+        (back(projectdata.END << 8 & 0x7FFFFFFF), 0),
+        (0xFFFF0000 | 5 * 4, 4 * 22),
+        (0x86060200, 0),
+    )
+    note = ((38400 + 480) << 8 | 0x93, 60 << 8 | 80), (back(240 << 8), 0)
+    bpm = 600000
+    if order == ">":
+        value = 0x80000000 | bpm >> 16, bpm & 0xFFFF
+    else:
+        value = 0x80000000 | bpm, 0
+    tempo = (38400 << 8 | 0x60, 0), (0x80000000, 0), value
+    meter = (0x10, 3 << 8 | 2)
+    marker = ((38400 + 960) << 8 | 0x12, 0), (0x80000000, 0), (back(4 * 2), 0)
+    row = struct.pack(order + "BxxxHH12x", 1, 0xFFFF, 4 * 22)
+    obj = bytearray(0xC4)
+    obj[0x65:0x6A] = b"piano"
+    struct.pack_into(order + "H", obj, 0x8E, 1)
+    obj[0x93] = 9
+    strip = bytearray(168)
+    struct.pack_into(order + "I4H", strip, 0, 168, 0x43, 0, 0, 0x1235)
+    strip[0x55] = 45  # without precise volume
+    strip[0x59] = 127
+    driver = struct.pack(order + "I4H", 12, 0xC0, 0, 0, 0x1234)
+    magic = b"\x13\x47\xc0\xab" if order == "<" else b"\xab\xc0\x47\x13"
+    return directory(
+        order,
+        magic + struct.pack(order + "H", 0x0546),
+        0x760,
+        {
+            legacy.METER: {0: seq(b"meter", meter)},
+            legacy.TEMPO: {0: seq(b"tempo", *tempo)},
+            6: {2: bytes(0x12) + b"Fin d\x8ebut\0"},
+            legacy.MIXERS: {17: driver + strip},
+            legacy.OBJECTS: {22: bytes(obj)},
+            legacy.MARKERS: {1: seq(b"markers", *marker)},
+            legacy.SEQUENCES: {
+                1: seq(b"song", *placement, rows=row),
+                5: seq(b"riff", *note, length=960, color=24),
+            },
+        },
+    )
+
+
 class LegacyTest(unittest.TestCase):
     def check(self, records: list[projectdata.Record]) -> Song:
         song = logicx.Importer("a.logic", records).convert()
@@ -208,6 +276,17 @@ class LegacyTest(unittest.TestCase):
         for order in "<>":
             with self.subTest(order=order):
                 self.check(legacy.parse(legacy_project(order)))
+
+    def test_lso(self):
+        for order in "<>":
+            with self.subTest(order=order):
+                song = self.check(lso.Lso(lso_project(order)).translate())
+                self.assertEqual(song.markers, [(960, "Fin d\u00e9but")])
+
+    def test_damaged(self):
+        for data in (lso_project("<")[:0x800], lso_project("<")[:-9]):
+            with self.assertRaises((ValueError, struct.error)):
+                lso.Lso(data).translate()
 
 
 class LogicxTest(unittest.TestCase):

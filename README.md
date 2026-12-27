@@ -40,8 +40,8 @@ REAPER itself is not installed.
 
 ## Converting Logic songs
 
-`logic2reaper` converts `.logicx` (Logic Pro X) and `.logic` (Logic 7 to 9)
-songs to REAPER projects. It only needs Python and never changes the song:
+`logic2reaper` converts `.logicx` (Logic Pro X), `.logic` (Logic 7 to 9) and
+`.lso` (Logic 5 and 6) songs to REAPER projects. It only needs Python and never changes the song:
 
 ```
 python3 -m logic2reaper "My Song.logic" my-song.rpp
@@ -62,7 +62,6 @@ Not converted yet:
 - bus sends
 - fade and crossfade shapes
 - plugin automation
-- `.lso` songs (older versions of Logic)
 
 ### EXS24 tracks
 

@@ -6,7 +6,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from . import legacy, palette, projectdata
+from . import legacy, lso, palette, projectdata
 from .projectdata import (
     END,
     EVENT_ORIGIN,
@@ -269,13 +269,15 @@ class Importer:
                 f"{seq.name}: unknown dynamics setting {ev[0x31] & 0x7F}"
             )
             dynamics = 1.0
+        flagged = 0
         for e in seq.events:
             kind = e[0] & 0xF0
             pos = u32(e, 4) - EVENT_ORIGIN
             if pos < 0 or pos >= seq.length:
                 continue
             if kind == 0x90:
-                velocity = round(e[0x0B] * dynamics) + s8(ev, 0x34)
+                flagged += e[0x0B] >> 7
+                velocity = round((e[0x0B] & 0x7F) * dynamics) + s8(ev, 0x34)
                 item.notes.append(
                     Note(
                         tick=pos,
@@ -292,6 +294,8 @@ class Importer:
                 item.controls.append((pos, e[0], e[0x0C], e[0x0B]))
             else:
                 self.warnings.append(f"{seq.name}: event {e[0]:#x} ignored")
+        if flagged:
+            self.warnings.append(f"{seq.name}: {flagged} notes with an unknown flag")
         return item
 
     def audio_item(
@@ -377,18 +381,25 @@ class Importer:
 
 def load(path: str | Path) -> Song:
     """
-    Load the first alternative of a .logicx bundle or a .logic bundle.
+    Load the first alternative of a .logicx bundle, a .logic bundle or a .lso
+    file.
     """
     bundle = Path(path)
     alternatives = sorted(bundle.glob("Alternatives/*/ProjectData"))
     documents = sorted(bundle.glob("**/documentData"))
+    warnings: list[str] = []
     if alternatives:
         records = projectdata.parse(alternatives[0].read_bytes())
     elif documents:
         records = legacy.parse(documents[0].read_bytes())
+    elif bundle.is_file():
+        reader = lso.Lso(bundle.read_bytes())
+        records = reader.translate()
+        warnings = reader.warnings
     else:
         raise ValueError(f"{path}: not a Logic song")
     importer = Importer(bundle, records)
+    importer.warnings += warnings
     if len(alternatives) > 1:
         importer.warnings.append(f"{len(alternatives) - 1} other alternatives ignored")
     return importer.convert()

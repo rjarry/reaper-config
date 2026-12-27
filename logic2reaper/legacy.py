@@ -14,6 +14,7 @@ from typing import Any, NamedTuple
 from .projectdata import END, Record
 
 BYTE_ORDERS = {
+    b"\x13\x47\xc0\xab": "<",
     b"\x23\x47\xc0\xab": "<",
     b"\xab\xc0\x47\x13": ">",
 }
