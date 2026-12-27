@@ -99,7 +99,7 @@ def pins(count: int) -> bytes:
 def write_effect(effect: Effect) -> list[str]:
     head = struct.pack("<2I", effect.plugin_id, 0xFEED5EEE)
     head += pins(effect.inputs) + pins(2)
-    head += struct.pack("<3I", len(effect.state), 1, effect.flags)
+    head += struct.pack("<3I", len(effect.state), effect.chunk, effect.flags)
     return [
         "BYPASS 0 0 0",
         f'<VST "{effect.name}" {effect.file} 0 "" {effect.plugin_id}{effect.ident} ""',

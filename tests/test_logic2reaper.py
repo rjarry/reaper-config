@@ -459,9 +459,36 @@ class CompressorsTest(unittest.TestCase):
         (params,), warnings = self.convert(
             "RVox (m)", self.waves(-8, -60, 130, 0, 0, 0, 0, -2)
         )
-        self.assertEqual(warnings, ["t: gate of RVox (m) ignored"])
-        expected = {"thrA": -8, "thrB": -8, "mkA": 6, "outGain": -2, "mode": 0}
+        self.assertEqual(warnings, ["t: gate of RVox (m) is approximate"])
+        expected = {"mode": 2, "vca_threshold": -8, "vca_release": 130, "vca_output": 4}
         self.assertLessEqual(expected.items(), params.items())
+
+    def test_c1(self):
+        values = [10, 0, 2, 25, 0.1, -20, -23, 0] + [0] * 30
+        values[14:20] = 5, 50, 0, -30, 3, 1
+        track = Track("t", plugins=[Plugin(0, "C1 comp", "", "", self.waves(*values))])
+        song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
+        effects.convert_song(song)
+        gate, compressor = track.effects
+        expected = cockos.gate(-20, -3, -20, 2, 10, 25)
+        self.assertEqual(gate.state, expected.state)
+        self.assertIn(b'"digital_ratio" value="3', compressor.state)
+        values[7] = 1  # expander
+        values[23] = 2  # compress one band
+        params, warnings = self.convert("C1 comp", self.waves(*values))
+        self.assertEqual((params, len(warnings)), ([], 2))
+
+    def test_gate(self):
+        values = [-20, -3, -40, 5, 100, 50, 10000, 200, 25, 0]
+        track = Track("t", plugins=[Plugin(0, "Gate", "", "EMAG", self.logic(*values))])
+        song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
+        effects.convert_song(song)
+        self.assertEqual(song.warnings, [])
+        self.assertFalse(track.effects[0].chunk)
+        state = struct.unpack_from("<13f", track.effects[0].state, 8)
+        expected = [0.1, 0.01, 0.01, 0.1, 0.1, 0.5, 0.01, 0, 0, 0.01, 0.99, 0, 0.708]
+        for value, wanted in zip(state, expected, strict=True):
+            self.assertAlmostEqual(value, wanted, 3)
 
     def test_mjuc(self):
         xml = b'<KlanghelmMJUCjr Compress="0.25" Makeup="0.5" Timing="0" Bypass="1"/>'
@@ -477,6 +504,13 @@ class CompressorsTest(unittest.TestCase):
         self.assertEqual(warnings, ["t: levels of UAD Fairch are approximate"])
         expected = {"inGain": 5, "thrA": -6, "thrB": -6, "relModeA": 4}
         self.assertLessEqual(expected.items(), params.items())
+        data = plistlib.dumps(
+            {"data": bytes(28) + struct.pack(">5f", 0.4, 0.5, 0, 1, 1)}
+        )
+        (params,), _ = self.convert("UAD LA2A", data)
+        self.assertEqual(params["mode"], 0)
+        self.assertAlmostEqual(params["opto_peak_reduction"], 40, 3)
+        self.assertAlmostEqual(params["opto_gain"], 55, 3)
 
 
 class RppTest(unittest.TestCase):

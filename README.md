@@ -86,11 +86,14 @@ release.
 
 Compressors become Multi-Comp, in its digital mode which has the same settings:
 the ones of Logic (with ReaLimit after it when their limiter is on), Renaissance
-Compressor and C1. UAD 1176LN uses the FET mode. MJUC jr, RVox, UAD LA2A and
+Compressor and C1. UAD 1176LN uses the FET mode and UAD LA2A the opto one. RVox uses
+the classic VCA mode, followed by ReaLimit since it has a limiter. MJUC jr and UAD
 Fairchild become Unfairboy 067. The ratio of RVox and the threshold of MJUC jr are
-guesses. UAD plugins only store the position of
-the knobs, so set their levels by ear. The gates of C1 and RVox are reported and not
-converted.
+guesses. UAD plugins only store the position of the knobs, so set their levels by
+ear.
+
+Gates become ReaGate, including the one of RVox which is approximate. The expander of
+C1 and its compressor when it only works on one band are reported and not converted.
 
 Songs do not seem to tell which plugins are bypassed: disable the effects that you
 do not want.

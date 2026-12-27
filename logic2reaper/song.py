@@ -84,6 +84,7 @@ class Effect:
     state: bytes = field(repr=False)
     inputs: int = 2
     flags: int = 0x100000
+    chunk: bool = True  # or only the values of the parameters
     source: Plugin | None = None
 
 

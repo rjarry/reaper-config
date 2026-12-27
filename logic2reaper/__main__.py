@@ -14,11 +14,11 @@ from .song import Song
 def report(song: Song) -> list[str]:
     lines = [f"warning: {w}" for w in dict.fromkeys(song.warnings)]
     for track in song.tracks + ([song.master] if song.master else []):
-        converted = {id(effect.source): effect.name for effect in track.effects}
         for p in track.plugins:
             line = f"{track.name}: plugin {p.name!r} preset {p.preset!r}"
-            if id(p) in converted:
-                line += f" replaced with {converted[id(p)]}"
+            names = [effect.name for effect in track.effects if effect.source is p]
+            if names:
+                line += f" replaced with {' and '.join(names)}"
             lines.append(line)
     return lines
 

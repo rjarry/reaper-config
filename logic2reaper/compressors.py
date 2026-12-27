@@ -2,6 +2,7 @@
 Replace compressors with the Multi-Comp and Unfairboy VST3 plugins.
 """
 
+import math
 import plistlib
 import struct
 from xml.etree import ElementTree
@@ -11,9 +12,9 @@ from . import cockos
 from .song import Effect, Plugin, vst3
 
 # modes of Multi-Comp
-STUDIO_FET, DIGITAL = 4, 6
-# modes of Unfairboy
-COMPRESSOR, VINTAGE = 0, 2
+OPTO, VCA, STUDIO_FET, DIGITAL = 0, 2, 4, 6
+# mode of Unfairboy
+VINTAGE = 2
 
 # position of the settings of the Compressor of Logic
 LOOK = "threshold ratio attack release gain knee auto_release auto_gain".split()
@@ -164,31 +165,49 @@ def renaissance(plugin: Plugin, warnings: list[str]) -> list[Effect]:
 
 def c1(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     v = waves(plugin)
-    if v[7]:
-        warnings.append(f"gate of {plugin.name} ignored")
+    split = 2  # only process the band of the filter
+    effects = []
+    hold, attack, release, floor, threshold, close, expander = v[0], *v[2:8]
+    if threshold > -100 and (v[37] == split or expander):
+        warnings.append(f"expander of {plugin.name} ignored")
+    elif threshold > -100:
+        level = 20 * math.log10(floor) if floor > 0 else -100
+        times = (attack, hold, release)
+        effects.append(cockos.gate(threshold, close - threshold, level, *times))
     attack, release, threshold, ratio, gain = v[14], v[15], v[17], v[18], v[19]
     if ratio == 1 and not gain:
-        return []
-    return [digital(threshold, ratio, attack, release, gain)]
+        return effects
+    if v[23] == split:
+        warnings.append(f"compressor of {plugin.name} ignored, it only has one band")
+        return effects
+    return effects + [digital(threshold, ratio, attack, release, gain)]
 
 
 def vox(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     """
-    RVox only has a threshold and compensates the gain. Its ratio is a guess.
+    RVox is a gentle expander, a compressor with a soft knee and a limiter. It only
+    has a threshold and compensates the gain. The ratio is a guess.
+
+    The digital mode of Multi-Comp does not compress below its threshold, whatever
+    its knee. Use the classic VCA one which also follows the average level.
     """
-    threshold, gate, *_, gain = waves(plugin)
+    effects = []
+    threshold, gate, release, *_, gain = waves(plugin)
     if gate > -80:
-        warnings.append(f"gate of {plugin.name} ignored")
+        warnings.append(f"gate of {plugin.name} is approximate")
+        effects.append(cockos.gate(gate, -3, -12, 1, 50, 130))
+    ratio = 4
     params = {
-        "mode": COMPRESSOR,
-        "thr": threshold,
-        "ratio": 4,
-        "atk": 1,
-        "rel": 130,
-        "mk": makeup(threshold, 4),
-        "outGain": gain,
+        "mode": VCA,
+        "vca_threshold": max(-38, threshold),
+        "vca_ratio": ratio,
+        "vca_attack": 1,
+        "vca_release": max(10, release),
+        "vca_overeasy": 1,
+        "vca_output": max(-20, min(20, makeup(threshold, ratio) + gain)),
+        "oversampling": 0,
     }
-    return [unfairboy(params)]
+    return effects + [multi_comp(params), cockos.limit(gain, gain)]
 
 
 def mjuc(plugin: Plugin, warnings: list[str]) -> list[Effect]:
@@ -255,14 +274,12 @@ def opto(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     warnings.append(f"levels of {plugin.name} are approximate")
     reduction, gain, *_ = uad(plugin, 5)
     params = {
-        "mode": COMPRESSOR,
-        "thr": -40 * reduction,
-        "ratio": 4,
-        "atk": 10,
-        "rel": 500,
-        "mk": max(0, 40 * (gain - 0.4)),
+        "mode": OPTO,
+        "opto_peak_reduction": 100 * reduction,
+        "opto_gain": 50 + 50 * (gain - 0.4),  # 0.8 dB per unit, none at 50
+        "oversampling": 0,
     }
-    return [unfairboy(params)]
+    return [multi_comp(params)]
 
 
 def fairchild(plugin: Plugin, warnings: list[str]) -> list[Effect]:
@@ -288,6 +305,7 @@ CONVERTERS: dict[str, Callable[[Plugin, list[str]], list[Effect]]] = {
     "SilvComp": silver,
     "RCompresso": renaissance,
     "C1 comp": c1,
+    "C1 gate": c1,
     "RVox": vox,
     "MJUCjr": mjuc,
     "UAD 1176LN": fet,
@@ -303,7 +321,7 @@ def convert(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     for name, converter in CONVERTERS.items():
         if (
             plugin.name == name
-            or name in ("C1 comp", "RVox")
+            or name in ("C1 comp", "C1 gate", "RVox")
             and (plugin.name.startswith(name))
         ):
             return converter(plugin, warnings)

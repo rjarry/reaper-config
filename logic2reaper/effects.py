@@ -18,6 +18,8 @@ def convert(plugin: Plugin, warnings: list[str]) -> list[Effect]:
             return [cockos.equalizer(plugin, warnings)]
         case "Limiter" if plugin.vendor == "EMAG":
             return [cockos.limiter(plugin)]
+        case "Gate" | "Noise Gate" if plugin.vendor == "EMAG":
+            return [cockos.noise_gate(plugin, warnings)]
     return compressors.convert(plugin, warnings)
 
 
@@ -30,7 +32,7 @@ def convert_song(song: Song):
             except (ValueError, IndexError, struct.error) as e:
                 warnings.append(f"{plugin.name} not converted, {e}")
             else:
-                if effects:
-                    effects[0].source = plugin
-                    track.effects += effects
+                for effect in effects:
+                    effect.source = plugin
+                track.effects += effects
             song.warnings += [f"{track.name}: {w}" for w in warnings]

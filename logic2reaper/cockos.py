@@ -1,5 +1,5 @@
 """
-Replace the equalizers and the limiter of Logic with the ones of REAPER.
+Replace the equalizers, the limiter and the gate of Logic with the ones of REAPER.
 """
 
 import math
@@ -76,3 +76,48 @@ def limit(threshold: float, ceiling: float) -> Effect:
 def limiter(plugin: Plugin) -> Effect:
     gain, _, _, _, output = plugin.values()[:5]
     return limit(-gain, output)
+
+
+def gate(
+    threshold: float,
+    hysteresis: float,
+    floor: float,
+    attack: float,
+    hold: float,
+    release: float,
+    lookahead: float = 0,
+    band: tuple[float, float] = (0, 20000),
+) -> Effect:
+    """
+    ReaGate always closes completely. Mix the input with it to stop at the floor.
+    Only the sound inside of the band opens the gate.
+    """
+    low, high = band
+    dry = 10 ** (floor / 20) if floor > -100 else 0
+    state = struct.pack(
+        "<2I21f",
+        *(0xDEADBEEF, 0xDEADF00D),
+        *(10 ** (threshold / 20), attack / 500, release / 5000),
+        *(lookahead / 250, hold / 1000, high / 20000, low / 20000),
+        *(0, 0, dry, 1 - dry, 0, 10 ** (hysteresis / 20)),
+        *(0, 0, 0, 69 / 127, 0, 0, 0, 0),
+    )
+    ident = "<56535472656774726561676174650000>"
+    return Effect(
+        "VST: ReaGate (Cockos)",
+        "reagate.vst.so",
+        1919248244,
+        ident,
+        state,
+        inputs=4,
+        chunk=False,
+    )
+
+
+def noise_gate(plugin: Plugin, warnings: list[str]) -> Effect:
+    values = plugin.values()
+    threshold, hysteresis, floor, attack, hold, release, high, low, ahead = values[:9]
+    if any(values[9:]):
+        warnings.append("some settings of the gate are ignored")
+    band = (low, high)
+    return gate(threshold, hysteresis, floor, attack, hold, release, ahead, band)
