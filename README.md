@@ -236,15 +236,13 @@ glide, unison, random selection, conditional groups and the modulation matrix
   and piano instruments, replaces EVP88 and EVD6
 - [surge-xt](https://github.com/surge-synthesizer/surge), a synthesizer,
   replaces ES1, ES2 and EFM1
-- [dexed](https://github.com/asb2m10/dexed), an FM synthesizer that loads the
-  sound banks of the DX7
 
 To install them from
 [COPR](https://copr.fedorainfracloud.org/coprs/rjarry/audio-utils/):
 
 ```
 sudo dnf copr enable rjarry/audio-utils
-sudo dnf install apurrr2500 dexed dusk-audio-plugins pulteqfx septima sfizz-ui \
+sudo dnf install apurrr2500 dusk-audio-plugins pulteqfx septima sfizz-ui \
   surge-xt tonewerk unfairboy-067
 ```
 
@@ -273,7 +271,6 @@ version of the bundled sources:
 - pulteqfx: `skia_version` is in the metadata of the `skia-bindings` crate, and
   `wuffs_commit` in the `DEPS` file of Skia
 - tonewerk: `juce_commit` and `cmake_commit` are submodules
-- dexed: `shortcommit` is in the name of the source archive of the release
 - surge-xt: `surge_commit`, in `rpm/Makefile`, is in the name of the source
   archive of the release. The archive is repacked without the Voxengo impulses,
   their license is not free.
