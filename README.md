@@ -51,6 +51,9 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
   package since builds without an API key cannot sign in. To update it, change its
   version and checksum in the `Makefile` and delete `~/.vst3/TONE3000.vst3`.
 
+- [setBfree](https://github.com/pantherb/setBfree), an emulation of the Hammond
+  B3, is installed from the Fedora repositories with `sudo dnf`.
+
 It also downloads two free sample libraries to `~/.local/share/sfz` (2 GB, only
 the first time), which replace instruments of the Logic library:
 

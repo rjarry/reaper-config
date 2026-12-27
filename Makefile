@@ -12,6 +12,7 @@ SFIZZ = $(HOME)/.config/SFZTools/sfizz/settings.xml
 PIANO = $(SFZ)/AccurateSalamander
 SSO = $(SFZ)/SonatinaSymphonicOrchestra
 EXS24 = $(SFZ)/EXS24
+ORGAN = /usr/lib64/lv2/b_synth
 
 $(SWS): url = https://github.com/reaper-oss/sws/releases/download/v2.14.0.7/reaper_sws-x86_64.so
 $(SWS): sha256 = 4cf0629aeeff346c1ed9a355ce826febfacf9775bd6f49f09b1b4f9f053b8644
@@ -36,7 +37,7 @@ check-closed:
 
 # The key map, the scripts and the effects are symlinks: changes made in REAPER end up here.
 .PHONY: install
-install: check-closed $(SWS) $(JS) $(AMP) $(SFIZZ) $(PIANO) $(SSO) $(EXS24)
+install: check-closed $(SWS) $(JS) $(AMP) $(ORGAN) $(SFIZZ) $(PIANO) $(SSO) $(EXS24)
 	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" \
 		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
 	python3 config/merge-ini.py config/mouse.ini $(REAPER_DIR)/reaper-mouse.ini
@@ -67,6 +68,9 @@ $(AMP): | check-closed
 	cp $@.tmp/factory-presets/* $(AMP_PRESETS)/
 	mv $@.tmp/TONE3000.vst3 $@
 	rm -r $@.tmp $@.tar.gz
+
+$(ORGAN): | check-closed
+	sudo dnf install lv2-setBfree-plugins
 
 $(PIANO) $(SSO): | check-closed
 	mkdir -p $(@D)
