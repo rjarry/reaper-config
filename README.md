@@ -51,7 +51,7 @@ The output file must not exist. It refers to the audio files of the song where
 they are, without copying them. Warnings and the list of plugins used on each
 track are printed on the standard error.
 
-Converted: tracks, volume, pan, mute, MIDI and audio regions, loops, take
+Converted: tracks, buses, sends, volume, pan, mute, MIDI and audio regions, loops, take
 folders (active take only), fades, tempo and time signature changes, markers,
 volume and pan automation, colors of the MIDI regions. Audio regions have the
 default blue of Logic and tracks have the main color of their regions.
@@ -59,7 +59,6 @@ default blue of Logic and tracks have the main color of their regions.
 Not converted yet:
 
 - plugins and instruments other than EXS24, they are only listed
-- bus sends
 - fade and crossfade shapes
 - plugin automation
 

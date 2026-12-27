@@ -26,6 +26,7 @@ AUDIO_FILE = 0x44A  # size without regions
 AUDIO_REGION = 712
 STRIPS = range(0x40, 0x4D)  # types of channel strips
 DRIVERS = (1, 9)
+SEND = 0  # type of the chunks that follow a channel strip
 MIXER = 0x240000
 ARRANGE = 1
 
@@ -271,10 +272,16 @@ class Legacy:
                 chunk = bytearray(self.data[offset : offset + size])
                 chunk[4:8] = struct.pack("<2H", *self.fields("2H", offset + 4))
                 if offset == chunks[0][0]:
-                    # the precise volume is not always set
-                    volume = self.get("I", offset + 0x74) or chunk[0x55] << 24
+                    volume = self.get("I", offset + 0x74)
                     chunk[0x74:0x78] = struct.pack("<I", volume)
+                    routing = self.fields("2H", offset + 0x5C)
+                    chunk[0x5C:0x60] = struct.pack("<2H", *routing)
                     self.add("AuCO", MIXER, chunk, ordinal=i << 16)
+                elif self.get("H", offset + 4) == SEND:
+                    level = self.get("I", offset + 0x18)
+                    bus = self.get("H", offset + 0x14)
+                    chunk[0x14:0x1C] = struct.pack("<HxxI", bus, level)
+                    self.add("AuCU", MIXER, chunk, ordinal=i << 16)
                 elif self.get("H", offset + 4) in (1, 2):
                     if self.order == ">":
                         chunk[0x84:0x88] = chunk[0x84:0x88][::-1]

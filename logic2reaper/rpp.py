@@ -86,7 +86,13 @@ def write_track(song: Song, track: Track) -> list[str]:
         f"NAME {quote(track.name)}",
         f"VOLPAN {track.volume:.8f} {track.pan:.6f} -1 -1 1",
         f"MUTESOLO {int(track.mute)} 0 0",
+        f"MAINSEND {int(track.to_master)} 0",
     ]
+    for i, source in enumerate(song.tracks):
+        for destination, gain in source.sends:
+            if destination is track:
+                # after the fader, without MIDI
+                lines.append(f"AUXRECV {i} 0 {gain:.8f} 0 0 0 0 0 0 -1:U 31 -1 ''")
     if track.color is not None:
         # unlike items, tracks have the red in the lowest byte
         bgr = int.from_bytes(track.color.to_bytes(3, "little"), "big")

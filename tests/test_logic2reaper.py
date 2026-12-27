@@ -47,6 +47,7 @@ def project() -> bytes:
     strip = bytearray(0x80)
     strip[4] = 0x43
     strip[0x59] = 127
+    strip[0x55] = 45
     strip[0x74:0x78] = le32(45 << 24)
     obj = bytes(0x9E) + struct.pack("<H", 5) + b"piano\0" + bytes([1, 0, 0, 0, 0, 1])
     row = bytes(8) + le32(0x58) + bytes(8)
@@ -72,6 +73,7 @@ def project() -> bytes:
         + record("MSeq", 1, 0, sequence("meter"))
         + record("EvSq", 1, 0, words(meter))
         + record("AuCO", 14, logicx.MIXER, bytes(strip))
+        + record("AuCO", 14, logicx.MIXER, event(168, _04=b"\x4c"))
         + record("Envi", 20, 0x58 << 16, obj)
         + record("MSeq", 0x17, 1 << 18, sequence("song"))
         + record("Trak", 0x17, 1 << 18, row)
@@ -103,6 +105,22 @@ def directory(
     head = header.ljust(12, b"\0") + struct.pack(order + "I", base)
     head = head.ljust(start, b"\0") + struct.pack(f"{order}{len(starts)}I", *starts)
     return head + pointers + objects
+
+
+def buses(order: str) -> bytes:
+    """
+    End of a channel strip with a send to the first bus, the strip of that bus
+    and two mono outputs that make a stereo one.
+    """
+    chunks = struct.pack(
+        order + "I4H4xxBxxHxxI16x", 44, legacy.SEND, 0, 0, 0x1234, 45, 2, 0
+    )
+    for kind, number in (0x44, 0), (0x44, 1), (0x45, 0), (0x4C, 0):
+        chunk = struct.pack(order + "I4H", 168, kind, number, 0, 0x1235).ljust(
+            168, b"\0"
+        )
+        chunks += chunk[:0x55] + b"\x5a" + chunk[0x56:]
+    return chunks
 
 
 def legacy_project(order: str) -> bytes:
@@ -167,6 +185,7 @@ def legacy_project(order: str) -> bytes:
         _00=("I", 168),
         _04=("H", 0x43),
         _0a=("H", 0x1235),
+        _55=("B", 45),
         _74=("I", 45 << 24),
     )
     strip[0x59] = 127
@@ -179,7 +198,7 @@ def legacy_project(order: str) -> bytes:
         {
             legacy.METER: {0: seq(b"meter", [meter])},
             legacy.TEMPO: {0: seq(b"tempo", [tempo])},
-            legacy.MIXERS: {9: driver + strip},
+            legacy.MIXERS: {9: driver + strip + buses(order)},
             legacy.OBJECTS: {22: obj},
             legacy.SEQUENCES: {
                 1: seq(b"song", [placement], bytes(row)),
@@ -246,7 +265,7 @@ def lso_project(order: str) -> bytes:
             legacy.METER: {0: seq(b"meter", meter)},
             legacy.TEMPO: {0: seq(b"tempo", *tempo)},
             6: {2: bytes(0x12) + b"Fin d\x8ebut\0"},
-            legacy.MIXERS: {17: driver + strip},
+            legacy.MIXERS: {17: driver + strip + buses(order)},
             legacy.OBJECTS: {22: bytes(obj)},
             legacy.MARKERS: {1: seq(b"markers", *marker)},
             legacy.SEQUENCES: {
@@ -263,7 +282,9 @@ class LegacyTest(unittest.TestCase):
         self.assertEqual(song.warnings, [])
         self.assertEqual(song.tempos, [(0, 60.0)])
         self.assertEqual(song.meters, [(0, 3, 4)])
-        (track,) = song.tracks
+        track, bus = song.tracks
+        self.assertEqual((bus.name, bus.volume, bus.sends), ("Bus 1", 1.0, []))
+        self.assertEqual(track.sends, [(bus, 0.25)])
         self.assertEqual((track.name, track.volume, track.pan), ("piano", 0.25, 1.0))
         (item,) = track.items
         assert isinstance(item, MidiItem)
@@ -320,7 +341,9 @@ class RppTest(unittest.TestCase):
         )
         audio = AudioItem(0, 0.5, 2.0, "x", "/x.wav", gain=-20)
         song = Song("s", [(0, 60.0), (3840, 120.0)], [(0, 3, 4)])
-        song.tracks.append(Track("t", items=[audio, midi], color=0x123456))
+        bus = Track("bus")
+        track = Track("t", items=[audio, midi], color=0x123456, sends=[(bus, 0.5)])
+        song.tracks += [track, bus]
         lines = rpp.write(song).splitlines()
         self.assertEqual(lines.count(">"), sum(line[0] == "<" for line in lines))
         for line in (
@@ -334,6 +357,7 @@ class RppTest(unittest.TestCase):
             "PEAKCOL 22426642",
             "VOLPAN 1 0 0.10000000 -1",
             "PT 4.000000000000 120.0000000000 1",
+            "AUXRECV 0 0 0.50000000 0 0 0 0 0 0 -1:U 31 -1 ''",
         ):
             self.assertIn(line, lines)
 

@@ -69,6 +69,9 @@ class Track:
     items: list[MidiItem | AudioItem] = field(default_factory=list)
     color: int | None = None
     sfz: str = ""  # instrument, if any
+    # (destination, gain)
+    sends: list[tuple["Track", float]] = field(default_factory=list, repr=False)
+    to_master: bool = True
 
 
 @dataclass

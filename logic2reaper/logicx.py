@@ -24,6 +24,12 @@ ARRANGE = (0x17, 1)
 TEMPO = (0x03, 0)
 METER = (0x01, 0)
 MARKERS = (0x16, 1)
+# types of channel strips
+AUX = 0x42
+MONO_OUTPUT = 0x44
+BUS = 0x45
+OUTPUT = 0x4C
+NO_OUTPUT = 0xFFFF
 MIXER = 0x240000  # strips and plugins of the main audio driver
 UNITY = 90  # fader value for 0 dB
 DYNAMICS = {0: 1.0, 6: 1.0, 8: 1.12, 10: 1.5, 12: 2.0, 14: 4.0, 16: 4.0, 18: 4.0}
@@ -60,6 +66,16 @@ def rtf_text(rtf: str) -> str:
     return " ".join(re.sub(r"[{}\\]", "", text).split())
 
 
+def fader(coarse: int, precise: int) -> float:
+    """
+    Convert the position of a fader to a gain. The precise position is not set
+    or damaged in some songs.
+    """
+    if precise >> 24 != coarse:
+        precise = coarse << 24
+    return (precise / (UNITY << 24)) ** 2
+
+
 class Importer:
     def __init__(self, bundle: str | Path, records: list[Record]):
         self.bundle = Path(bundle)
@@ -76,6 +92,10 @@ class Importer:
     def index(self):
         current = None
         strips = []
+        # auxiliary channels of recent songs have other input numbers
+        self.new_inputs = False
+        # destination and gain
+        self.sends: dict[int, list[tuple[int, float]]] = {}
         self.plugins: dict[int, list[Plugin]] = {}
         for r in self.records:
             if r.tag == "MSeq":
@@ -94,6 +114,11 @@ class Importer:
                 self.files[r.idx >> 18] = self.audio_file(r.payload)
             elif r.tag == "AuCO" and r.idx == MIXER and len(r.payload) > 0x7C:
                 strips.append((r.payload[4], u16(r.payload, 6), r.ordinal, r.payload))
+            elif r.tag == "AuCU" and r.idx == MIXER and u16(r.payload, 4) == 0:
+                gain = fader(r.payload[0x11], u32(r.payload, 0x18))
+                send = u16(r.payload, 0x14), gain
+                self.sends.setdefault(r.ordinal, []).append(send)
+                self.new_inputs |= r.payload[0x10] == 1
             elif r.tag == "AuCU" and r.idx == MIXER and u16(r.payload, 4) in (1, 2):
                 self.plugins.setdefault(r.ordinal, []).append(self.plugin(r))
         # Environment objects refer to strips by their rank per type and number.
@@ -143,6 +168,7 @@ class Importer:
         )
         self.song = song
         self.paths: dict[int, str] = {}
+        self.channels: list[tuple[Track, int]] = []  # and channel strip number
         arrange = self.sequences[ARRANGE]
         tracks = []
         channels: dict[int, list[Track]] = {}
@@ -166,6 +192,7 @@ class Importer:
                 song.tracks.append(track)
         self.unroll_loops()
         self.automation(channels)
+        self.route(song)
         return song
 
     def tempos(self) -> list[tuple[int, float]]:
@@ -215,12 +242,75 @@ class Importer:
         if u16(tail, 0) > len(self.strips):
             self.warnings.append(f"{track.name}: mixer channel not found")
             return track
-        ordinal, strip = self.strips[u16(tail, 0) - 1]
-        track.volume = (u32(strip, 0x74) / (UNITY << 24)) ** 2
+        self.set_channel(track, u16(tail, 0) - 1)
+        return track
+
+    def set_channel(self, track: Track, number: int):
+        ordinal, strip = self.strips[number]
+        track.volume = fader(strip[0x55], u32(strip, 0x74))
         track.pan = panning(strip[0x59])
         track.mute = bool(strip[0x5A] & 1)
         track.plugins = sorted(self.plugins.get(ordinal, []), key=lambda p: p.slot)
-        return track
+        self.channels.append((track, number))
+
+    def receivers(self, bus: int) -> list[int]:
+        """
+        Return the channel strips that play a bus: auxiliary channels that have
+        it as input, or the one of the bus itself.
+        """
+        found, own = [], []
+        first = self.count(OUTPUT)
+        if self.new_inputs:
+            first = self.count(MONO_OUTPUT) + first // 2
+        for number, (_, strip) in enumerate(self.strips):
+            if strip[4] == AUX and u16(strip, 0x5E) == first + bus:
+                found.append(number)
+            elif strip[4] == BUS and u16(strip, 6) == bus:
+                own.append(number)
+        return found or own
+
+    def count(self, kind: int) -> int:
+        return sum(strip[4] == kind for _, strip in self.strips)
+
+    def route(self, song: Song):
+        """
+        Add a track for every bus that receives something. Destinations are
+        numbered from the first hardware output, buses come after them.
+        """
+        names = {}
+        for obj in self.objects.values():
+            size = u16(obj, 0x9E)
+            tail = obj[0xA0 + size + size % 2 :]
+            if tail[5] == 1:
+                names[u16(tail, 0) - 1] = pstr(obj, 0x9E)
+        added: dict[int, Track] = {}
+        for track, number in self.channels:  # grows in the loop
+            if track is song.master:
+                continue
+            ordinal, strip = self.strips[number]
+            routes = [
+                (bus - self.count(MONO_OUTPUT), gain)
+                for bus, gain in self.sends.get(ordinal, [])
+                if gain
+            ]
+            output = u16(strip, 0x5C)
+            if self.count(OUTPUT) <= output < NO_OUTPUT:
+                routes.append((output - self.count(OUTPUT), 1.0))
+                track.to_master = False
+            elif output == NO_OUTPUT:
+                track.to_master = False
+            for bus, gain in routes:
+                receivers = self.receivers(bus)
+                if not receivers:
+                    self.warnings.append(f"{track.name}: destination of send not found")
+                for receiver in receivers:
+                    if receiver not in added:
+                        name = names.get(receiver, f"Bus {bus + 1}")
+                        added[receiver] = Track(name=name)
+                        self.set_channel(added[receiver], receiver)
+                    if added[receiver] is not track:
+                        track.sends.append((added[receiver], gain))
+        song.tracks += added.values()
 
     def items(
         self, ev: bytes, origin: float = 0, end: float = END
