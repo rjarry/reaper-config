@@ -129,13 +129,22 @@ into the project, which works without the presets. `~/.config/TONE3000/Presets` 
 not in this repository, as most captures cannot be redistributed: make a backup of
 it.
 
+The electric pianos (EVP88) and the clavinet (EVD6) become ToneWerk. The model, volume,
+equalizer, drive, release, tremolo, chorus and phaser of EVP88 are converted. The
+wah, the modulation and the pickups of EVD6 are not. ToneWerk needs a few seconds after
+the song is open before it makes any sound.
+
+The ES1 and EFM1 synthesizers become Surge XT. Logic does not document the units of
+their filter, drive, FM and modulations: these are estimates, check them by ear. Filter
+FM and LFOs that follow the tempo in ES1, and the waveforms of the modulator of EFM1
+are reported and not converted.
+
 Songs do not seem to tell which plugins are bypassed: disable the effects that you
 do not want.
 
 Not converted yet:
 
-- plugins and instruments other than EXS24 and the effects above, they are only
-  listed
+- plugins and instruments other than the ones above, they are only listed
 - fade and crossfade shapes
 - plugin automation
 
@@ -205,8 +214,9 @@ glide, unison, random selection, conditional groups and the modulation matrix
 - [pulteqfx](https://github.com/BurningTreeC/pulteqfx), an equalizer modeled
   after the Pultec ones
 - [tonewerk](https://github.com/Michi71/ToneWerk), Rhodes, Wurlitzer, Clavinet
-  and piano instruments
-- [surge-xt](https://github.com/surge-synthesizer/surge), a synthesizer
+  and piano instruments, replaces EVP88 and EVD6
+- [surge-xt](https://github.com/surge-synthesizer/surge), a synthesizer,
+  replaces ES1 and EFM1
 - [dexed](https://github.com/asb2m10/dexed), an FM synthesizer that loads the
   sound banks of the DX7
 

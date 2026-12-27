@@ -59,7 +59,12 @@ class Plugin:
         """
         Return the offset of the settings of a Logic plugin and their byte order.
         """
-        for magic, order in (b"GAMETSPP", "<"), (b"EMAGPPST", ">"):
+        for magic, order in (
+            (b"GAMETSPP", "<"),
+            (b"EMAGPPST", ">"),
+            (b"GAMEPMAS", "<"),
+            (b"EMAGSAMP", ">"),
+        ):
             start = self.data.find(magic)
             if start >= 0:
                 return start + 16, order

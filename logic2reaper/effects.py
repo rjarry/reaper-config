@@ -1,10 +1,10 @@
 """
-Replace the effects of Logic with other plugins.
+Replace the effects and the instruments of Logic with other plugins.
 """
 
 import struct
 
-from . import amps, cockos, compressors, septima
+from . import amps, cockos, compressors, pianos, septima, synths
 from .song import Effect, Plugin, Song
 
 
@@ -22,6 +22,14 @@ def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
             return [cockos.noise_gate(plugin, warnings)]
         case "GtrAmpPro" | "Guitar Amp" if plugin.vendor == "EMAG":
             return amps.convert(plugin, track, warnings)
+        case "EVP88":
+            return pianos.evp88(plugin, warnings)
+        case "EVD6":
+            return pianos.evd6(plugin, warnings)
+        case "ES1":
+            return synths.es1(plugin, warnings)
+        case "EFM1":
+            return synths.efm1(plugin, warnings)
     return compressors.convert(plugin, warnings)
 
 

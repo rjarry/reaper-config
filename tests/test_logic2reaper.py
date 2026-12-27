@@ -471,6 +471,103 @@ class AmpsTest(unittest.TestCase):
             self.assertEqual(amps.tone(plugin, track, model), expected)
 
 
+class InstrumentsTest(unittest.TestCase):
+    def convert(self, name: str, magic: bytes, *values: float) -> tuple[Any, list[str]]:
+        data = magic + bytes(8) + struct.pack(f">{len(values)}f", *values)
+        track = Track("t", plugins=[Plugin(0, name, "a.pst", "EMAG", data)])
+        song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
+        effects.convert_song(song)
+        (effect,) = track.effects
+        self.assertTrue(effect.name.startswith("VST3i: "))
+        xml = effect.state[8:-8]
+        return (
+            ElementTree.fromstring(xml[xml.index(b"<") :].rstrip(b"\0")),
+            song.warnings,
+        )
+
+    def test_evp88(self):
+        # Suitcase MkI Tremolo, with a mono tremolo and some drive
+        values = [0, 100, 150, 0.86, 0.94, 1.24, 1.46, 31, 20, 0, 1, -0.5, 4, 5, 2500]
+        values += [0, 0, 0, 3, 90, 0, 0, 1, 9.5, 2, 7, 0.69, 0]
+        params, warnings = self.convert("EVP88", b"EMAGSAMP", *values)
+        params = {p.attrib["id"]: float(p.attrib["value"]) for p in params}
+        expected = {"instrument": 0, "voicing_damper_release": 50, "fx_bass": 4}
+        expected |= {"fx_drive": 10, "fx_treble": -4.5, "delay_on": 0, "comp_on": 0}
+        expected |= {"pan_on": 1, "pan_rate": 3, "chorus_on": 0, "phaser_on": 0}
+        self.assertLessEqual(expected.items(), params.items())
+        self.assertAlmostEqual(params["volume"], 6.02, 2)
+        self.assertAlmostEqual(params["pan_depth"], 50)  # 20 dB
+        self.assertEqual(len(warnings), 2)
+
+    def test_evd6(self):
+        values = [0.0] * 48
+        values[39], values[40], values[45] = 23.5, 5000, 2
+        params, _ = self.convert("EVD6", b"EMAGPPST", *values)
+        params = {p.attrib["id"]: float(p.attrib["value"]) for p in params}
+        expected = {"instrument": 8, "fx_drive": 25, "fx_treble": -2}
+        expected |= {"comp_on": 1, "comp_amount": 50}
+        self.assertLessEqual(expected.items(), params.items())
+
+    def test_es1(self):
+        # Sub Boom, with a pitch envelope, and vibrato from the modulation wheel
+        values = [0, 0, 0, 0, -125, 50, 100, 25, 2000, 1, 12.5, 125, 0, 0, 10, 20, 1]
+        values += [0, 1, 2, 50, 1, 0, 100, 0, 0, 0, 0, 50, 6, 7, -6, 0, 0, 4]
+        patch, warnings = self.convert("ES1", b"EMAGPPST", *values)
+        params = patch.find("parameters")
+        found = {p.tag: float(p.attrib["value"]) for p in params}
+        expected = {"a_octave": -1, "a_osc1_param0": 1, "a_osc2_octave": -1}
+        expected |= {"a_polymode": 4, "a_pbrange_up": 7, "a_filter1_type": 10}
+        expected |= {"a_env1_decay": -3, "a_env1_release": 1, "a_env1_sustain": 0.125}
+        expected |= {"a_lfo0_rate": 2, "a_lfo0_magnitude": 0, "a_lfo1_magnitude": 0.5}
+        expected |= {"a_lfo1_decay": -3, "a_lfo1_sustain": 0, "a_filter1_envmod": 12}
+        self.assertLessEqual(expected.items(), found.items())
+        routes = {
+            (p.tag, int(r.attrib["source"])): float(r.attrib["depth"])
+            for p in params
+            for r in p
+        }
+        self.assertEqual(
+            routes,
+            {
+                ("a_pitch", 17): 3,
+                ("a_pitch", 18): 48,
+                ("a_lfo0_magnitude", 6): 1,
+                ("a_lfo1_magnitude", 1): 0.5,
+                ("a_filter1_envmod", 1): 12,
+            },
+        )
+        self.assertEqual(len(warnings), 1)
+
+    def test_efm1(self):
+        # 2:3 ratio, envelope on the FM depth, vibrato and sub oscillator
+        values = [0.0] * 59
+        values[1], values[3], values[5], values[6] = 8, -12, -9, 0.5
+        values[10], values[12], values[18], values[24] = 2, 0.1, 3, 1
+        values[31], values[34], values[43], values[48], values[53] = (
+            125,
+            0.9,
+            1,
+            4,
+            -0.5,
+        )
+        patch, warnings = self.convert("EFM1", b"EMAGPPST", *values)
+        params = {p.tag: p for p in patch.find("parameters")}
+        expected = {"a_octave": -1, "a_pitch": 0, "a_osc1_octave": 1, "a_osc1_pitch": 0}
+        expected |= {"a_osc2_octave": 2, "a_fm_switch": 1, "a_mute_o3": 0}
+        expected |= {"a_vca_level": -9, "a_polymode": 0, "a_lfo0_rate": 2}
+        found = {name: float(p.attrib["value"]) for name, p in params.items()}
+        self.assertLessEqual(expected.items(), found.items())
+        self.assertAlmostEqual(found["a_osc2_pitch"], -4.98, 2)
+        depths = {
+            int(r.attrib["source"]): float(r.attrib["depth"])
+            for r in params["a_fm_depth"]
+        }
+        self.assertAlmostEqual(found["a_fm_depth"], -13.33, 2)
+        self.assertAlmostEqual(depths[18], 6.67, 2)
+        self.assertEqual(params["a_pitch"][0].attrib["depth"], "-1.000000")
+        self.assertEqual(len(warnings), 1)
+
+
 class CompressorsTest(unittest.TestCase):
     def convert(self, name: str, data: bytes) -> tuple[list[dict[str, float]], list]:
         track = Track("t", plugins=[Plugin(0, name, "", "", data)])
