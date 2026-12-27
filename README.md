@@ -102,26 +102,35 @@ glide, unison, random selection, conditional groups and the modulation matrix
 
 ## Plugin packages
 
-`rpm/` holds the packaging of [sfizz-ui](https://github.com/sfztools/sfizz-ui),
-a VST3 sampler for SFZ instruments, meant to replace EXS24. To install it from
+`rpm/` holds the packaging of VST3 plugins:
+
+- [sfizz-ui](https://github.com/sfztools/sfizz-ui), a sampler for SFZ
+  instruments, replaces EXS24
+- [septima](https://github.com/chmaha/septima), an algorithmic reverb, replaces
+  the ones of Logic
+
+To install them from
 [COPR](https://copr.fedorainfracloud.org/coprs/rjarry/audio-utils/):
 
 ```
 sudo dnf copr enable rjarry/audio-utils
-sudo dnf install sfizz-ui
+sudo dnf install septima sfizz-ui
 ```
 
-To work on the package, from the `rpm` folder:
+To work on the packages, from the `rpm` folder:
 
-- `make srpm` builds the source package. The first run downloads the sources.
-- `make mock` builds it for all supported versions of Fedora, one at a time.
-  `make mock-fedora-45-x86_64` only builds one. Results are in `results/`.
-- `make copr` uploads the source package to COPR, which builds it. Log in first
-  with `fkinit`.
+- `make srpm` builds the source packages. The first run downloads the sources.
+- `make mock` builds them for all supported versions of Fedora, one at a time.
+  `make mock-fedora-45-x86_64` only builds for one. Results are in `results/`.
+- `make copr` uploads the source packages to COPR, which builds them. Log in
+  first with `fkinit`.
+
+Add `pkg=septima` to work on a single package.
 
 COPR builds have no network access, so `vendor.sh` stores the dependencies of
 sfizz-ui in a tarball. To update, change `commit` and `date` in
-`sfizz-ui.spec`. To rebuild the same version, increase `Release`.
+`sfizz-ui.spec`. For septima, change `Version`, and `juce_commit` to the commit of
+its `libs/JUCE` submodule. To rebuild the same version, increase `Release`.
 
 ## Tests
 
