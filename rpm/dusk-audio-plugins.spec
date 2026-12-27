@@ -29,6 +29,7 @@ BuildRequires:  libXcursor-devel
 BuildRequires:  libXext-devel
 BuildRequires:  libXinerama-devel
 BuildRequires:  libXrandr-devel
+BuildRequires:  libXtst-devel
 BuildRequires:  libglvnd-devel
 BuildRequires:  lilv-devel
 BuildRequires:  ninja-build
@@ -94,8 +95,9 @@ done
 
 %install
 mkdir -p %{buildroot}%{_prefix}/lib/vst3
-cp -r %{__cmake_builddir}/plugins/*/*_artefacts/Release/VST3/*.vst3 daf/*/bin/*.vst3 \
-	%{buildroot}%{_prefix}/lib/vst3/
+cp -r %{__cmake_builddir}/bin/VST3/*.vst3 \
+	%{__cmake_builddir}/plugins/spectrum-analyzer/*_artefacts/Release/VST3/*.vst3 \
+	daf/*/bin/*.vst3 %{buildroot}%{_prefix}/lib/vst3/
 # find-debuginfo does not support spaces in file names. The library must have
 # the same name as its bundle.
 cd %{buildroot}%{_prefix}/lib/vst3

@@ -23,6 +23,7 @@ BuildRequires:  libXext-devel
 BuildRequires:  libXinerama-devel
 BuildRequires:  libXrandr-devel
 BuildRequires:  ninja-build
+BuildRequires:  pkgconfig(jack)
 BuildRequires:  zstd
 
 # Loaded at run time
