@@ -21,6 +21,16 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
 - A dark theme that looks like Logic Pro X is created from the default theme of
   REAPER and selected. Its colors and text sizes are in `config/theme.ini`. The
   ones of the menus and dialogs are in `config/libSwell-user.colortheme`.
+- The scripts of `config/scripts` are linked in the `Scripts` folder and started
+  with REAPER:
+  - `control-bar.lua` replaces the transport with a bar that looks like the one
+    of Logic. Double-click on the position, tempo or signature to change them.
+    The button on the right switches between the channel strips and the full mixer.
+  - `inspector.lua` shows the channel strips of the selected track and its output
+    in the mixer, on the left. Click on a send to show its destination instead of
+    the output. This uses the mixer visibility of the tracks, which is saved in
+    projects: the full mixer always shows all tracks.
+  - `play.lua` (space bar) starts from the beginning of the loop if repeat is on.
 - `reaper-kb.ini`, where REAPER stores custom keyboard and mouse wheel
   shortcuts, becomes a symlink to the one in `config/`. Changes made in the
   REAPER action list then show up in `git diff`. An existing file is renamed to
