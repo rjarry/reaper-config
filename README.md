@@ -16,7 +16,8 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
 - The settings of `config/prefs.ini` are merged into `reaper.ini`. All other
   settings are kept and the previous file is saved as `reaper.ini.bak`.
   Waveform caches (`.reapeaks`) go to `~/.cache/reaper/peaks` instead of next to
-  the audio files.
+  the audio files. New projects and recordings go to `REAPER` in the documents
+  folder of `~/.config/user-dirs.dirs`.
 - A dark theme that looks like Logic Pro X is created from the default theme of
   REAPER and selected. Its colors and text sizes are in `config/theme.ini`. The
   ones of the menus and dialogs are in `config/libSwell-user.colortheme`.

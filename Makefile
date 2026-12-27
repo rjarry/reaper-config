@@ -29,7 +29,8 @@ check-closed:
 # The key map is a symlink: changes made in the REAPER action list end up here.
 .PHONY: install
 install: check-closed $(SWS) $(JS) $(PIANO) $(SSO)
-	python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
+	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" \
+		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
 	python3 -B config/theme.py config/theme.ini $(THEMES)/Default_7.0.ReaperThemeZip \
 		$(THEMES)/Logic.ReaperThemeZip
 	cp config/libSwell-user.colortheme $(REAPER_DIR)/
