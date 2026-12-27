@@ -4,3 +4,4 @@ local DIR = reaper.GetResourcePath() .. "/Scripts/reaper-config/"
 dofile(DIR .. "control-bar.lua")
 dofile(DIR .. "inspector.lua")
 dofile(DIR .. "loop.lua")
+os.execute("python3 -B '" .. DIR .. "space.py' &")
