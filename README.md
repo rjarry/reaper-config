@@ -35,6 +35,9 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
     on the region or turn repeat off to clear it.
   - `space.py` makes the space bar work when a plugin window is focused, except in
     its text fields where spaces cannot be typed anymore. It needs `python3-xlib`.
+  - `piano-roll.lua` shows the velocity as a line in each note. Drag a note up or
+    down with the right button to change it. The gestures of the left button are in
+    `config/mouse.ini`.
 - `reaper-kb.ini`, where REAPER stores custom keyboard and mouse wheel
   shortcuts, becomes a symlink to the one in `config/`. Changes made in the
   REAPER action list then show up in `git diff`. An existing file is renamed to

@@ -32,6 +32,7 @@ check-closed:
 install: check-closed $(SWS) $(JS) $(PIANO) $(SSO)
 	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" \
 		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
+	python3 config/merge-ini.py config/mouse.ini $(REAPER_DIR)/reaper-mouse.ini
 	python3 -B config/theme.py config/theme.ini $(THEMES)/Default_7.0.ReaperThemeZip \
 		$(THEMES)/Logic.ReaperThemeZip
 	cp config/libSwell-user.colortheme $(REAPER_DIR)/
