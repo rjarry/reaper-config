@@ -11,6 +11,7 @@ SFZ = $(HOME)/.local/share/sfz
 SFIZZ = $(HOME)/.config/SFZTools/sfizz/settings.xml
 PIANO = $(SFZ)/AccurateSalamander
 SSO = $(SFZ)/SonatinaSymphonicOrchestra
+EXS24 = $(SFZ)/EXS24
 
 $(SWS): url = https://github.com/reaper-oss/sws/releases/download/v2.14.0.7/reaper_sws-x86_64.so
 $(SWS): sha256 = 4cf0629aeeff346c1ed9a355ce826febfacf9775bd6f49f09b1b4f9f053b8644
@@ -26,7 +27,7 @@ $(SSO): sha256 = 5583e19482b0852ca735c6270a8a6106ad0eda29e9cff0292aec1355f8f6956
 
 .PHONY: all
 all:
-	@echo "usage: make install | make test"
+	@echo "usage: make install [SAMPLES=folder of EXS24 instruments and samples] | make test"
 
 # REAPER overwrites its config on exit
 .PHONY: check-closed
@@ -35,7 +36,7 @@ check-closed:
 
 # The key map, the scripts and the effects are symlinks: changes made in REAPER end up here.
 .PHONY: install
-install: check-closed $(SWS) $(JS) $(AMP) $(SFIZZ) $(PIANO) $(SSO)
+install: check-closed $(SWS) $(JS) $(AMP) $(SFIZZ) $(PIANO) $(SSO) $(EXS24)
 	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" \
 		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
 	python3 config/merge-ini.py config/mouse.ini $(REAPER_DIR)/reaper-mouse.ini
@@ -74,6 +75,12 @@ $(PIANO) $(SSO): | check-closed
 	unzip -qo $@.zip -d $@.tmp
 	mv $@.tmp $@
 	rm $@.zip
+
+$(EXS24):
+	$(if $(SAMPLES),,$(error set SAMPLES to the folder of your EXS24 instruments and samples))
+	rm -rf $@.tmp
+	python3 -B -m logic2reaper.exs2sfz -s "$(SAMPLES)" $@.tmp
+	mv $@.tmp $@
 
 # folder where sfizz searches instruments, its settings are kept if there are any
 $(SFIZZ):

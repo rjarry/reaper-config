@@ -35,14 +35,12 @@ def main():
         help="folder to search for EXS24 instruments and samples, can be repeated",
     )
     args = parser.parse_args()
-    folder = args.output.with_name(args.output.stem + " instruments")
-    for path in (args.output, folder):
-        if path.exists():
-            parser.error(f"{path} already exists")
+    if args.output.exists():
+        parser.error(f"{args.output} already exists")
     song = logicx.load(args.song)
     if args.samples:
         files = exs2sfz.index(map(os.path.abspath, args.samples))
-        exs2sfz.convert_song(song, folder, files)
+        exs2sfz.convert_song(song, exs2sfz.LIBRARY, files)
     effects.convert_song(song)
     with open(args.output, "x", encoding="utf-8") as f:
         f.write(rpp.write(song))

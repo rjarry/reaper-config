@@ -59,6 +59,13 @@ the first time), which replace instruments of the Logic library:
 - [Sonatina Symphonic Orchestra](https://github.com/peastman/sso) (CC Sampling
   Plus 1.0), for strings, trumpets and choir
 
+The first time, set `SAMPLES` to the folder of the EXS24 instruments and of their
+samples. They are converted to SFZ in the same place, see below:
+
+```
+make install SAMPLES=/path/to/samples
+```
+
 sfizz lists the instruments of that folder, unless it already has settings.
 
 REAPER itself is not installed.
@@ -138,10 +145,15 @@ all sub folders, the instruments are converted and loaded in sfizz (see below):
 python3 -m logic2reaper -s ~/samples "My Song.logic" my-song.rpp
 ```
 
-The SFZ files go to a new folder, `my-song instruments`, next to the project.
-They are specific to the song, which has its own instrument settings (ignored for
-`DrumKIT Diabeteman`, which is the same in all songs). The project
-refers to them with absolute paths: convert the song again instead of moving it.
+The SFZ files go to `~/.local/share/sfz/EXS24`, which is shared by all songs. A song has
+its own settings for each instrument: when they change the result, another version of
+the SFZ file is added next to the first one, such as `FENDER JAZZ 1 version 2.sfz`.
+Existing files are never changed, and used again by the songs with the same settings.
+The settings are ignored for `DrumKIT Diabeteman`, which is the same in all songs.
+
+The projects refer to these files with absolute paths. After an update of
+`logic2reaper`, delete the folder and convert the songs again to get rid of old
+versions.
 
 Instruments of the Logic library are replaced by the closest ones I have or by
 the free libraries of `make install`, see `logic2reaper/substitutes.py`. A
@@ -151,11 +163,16 @@ warning is printed for each of them, and for instruments which are not found.
 
 `exs2sfz` converts EXS24 instruments to SFZ, to play them with sfizz (see
 below). `-s` is a folder where the samples are searched, in all sub folders. The
-last argument is an existing folder for the new files:
+last argument is the folder of the new files. They are sorted by the name of the folder
+of the instruments. All instruments of `~/samples` are converted, or only the ones
+given before the last argument. If several have the same name, the first folder in
+alphabetical order wins:
 
 ```
-python3 -m logic2reaper.exs2sfz -s ~/samples ~/samples/*.exs ~/sfz
+python3 -m logic2reaper.exs2sfz -s ~/samples ~/.local/share/sfz/EXS24
 ```
+
+`make install` does it when that folder does not exist.
 
 The samples are neither copied nor changed. The SFZ files refer to them with
 relative paths, so they stop working if either is moved.

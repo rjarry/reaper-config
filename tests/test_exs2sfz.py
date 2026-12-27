@@ -118,8 +118,16 @@ class Exs2SfzTest(unittest.TestCase):
             exs2sfz.convert_song(song, tmp / "out", exs2sfz.index([t]))
             self.assertEqual(song.warnings, [])
             a, b, c = (track.sfz for track in song.tracks)
-            self.assertEqual((a, b), (str(tmp / "out/kit.sfz"), a))
-            self.assertEqual(c, str(tmp / "out/kit 2.sfz"))
+            folder = tmp / "out" / tmp.name
+            self.assertEqual((a, b), (str(folder / "Kit version 2.sfz"), a))
+            self.assertEqual(c, str(folder / "Kit version 3.sfz"))
+            self.assertIn("amp_velcurve_1=0.1 ", (folder / "Kit.sfz").read_text())
+            # another song with the same settings
+            other = Song("o", [(0, 60.0)], [(0, 4, 4)])
+            other.tracks = [Track("t", plugins=song.tracks[2].plugins)]
+            exs2sfz.convert_song(other, tmp / "out", exs2sfz.index([t]))
+            self.assertEqual(other.tracks[0].sfz, c)
+            self.assertEqual(len(list(folder.iterdir())), 3)
             self.assertIn("amp_velcurve_1=0.01 ", Path(a).read_text() + " ")
             self.assertIn("amp_velcurve_1=0.001", Path(c).read_text())
         lines = rpp.write(song).splitlines()
@@ -152,10 +160,10 @@ class Exs2SfzTest(unittest.TestCase):
             (tmp / "hat.wav").touch()
             (tmp / "MUSICMAN 1.exs").write_bytes(instrument("<"))
             files = exs2sfz.index([t])
-            out = tmp / "out.sfz"
+            out = tmp / "out"
             path, warnings = exs2sfz.convert_plugin("Attitude Bass.exs", {}, out, files)
-            self.assertEqual(path, str(out))
-            self.assertIn("hat.wav", out.read_text())
+            self.assertEqual(path, str(out / tmp.name / "MUSICMAN 1.sfz"))
+            self.assertIn("hat.wav", Path(path).read_text())
             self.assertEqual(warnings, ["replaced by MUSICMAN 1.exs"])
 
             with mock.patch.object(exs2sfz, "LIBRARIES", tmp):
