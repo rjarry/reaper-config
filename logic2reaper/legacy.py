@@ -2,50 +2,94 @@
 Translate the documentData file of .logic songs (Logic 7 to 9) into the records
 of Logic Pro X.
 
-These files are a plain dump of C structs, in the byte order of the computer
-that saved them. The structs have no type: they are recognised by their size
-field and by constant values. They hold the same data as the records of
-Logic Pro X.
+These files are a dump of the memory of Logic, in the byte order of the computer
+that saved them. They start with a directory: tables of pointers to all objects
+of the song. Memory that no table points to belongs to the undo history. The
+objects hold the same data as the records of Logic Pro X.
 """
 
-import re
 import struct
-from collections import Counter, defaultdict
-from collections.abc import Iterator
-from typing import Any
+from typing import Any, NamedTuple
 
-from .projectdata import END, REGION_ORIGIN, Record
+from .projectdata import END, Record
 
-BYTE_ORDERS = {b"\x23\x47\xc0\xab": "<", b"\xab\xc0\x47\x13": ">"}
-UTF16_NAMES = 0x0590  # file version, later ones have 8 bit names
+BYTE_ORDERS = {
+    b"\x23\x47\xc0\xab": "<",
+    b"\xab\xc0\x47\x13": ">",
+}
+LOGIC_7 = 0x0590  # file version
 
 SEQUENCE = 814  # size without track rows
 ROW = 60
 AUDIO_FILE = 0x44A  # size without regions
 AUDIO_REGION = 712
+STRIPS = range(0x40, 0x4D)  # types of channel strips
+DRIVERS = (1, 9)
 MIXER = 0x240000
 ARRANGE = 1
 
-# offset, end of the header and rows, number of rows, words of the events
-Sequence = tuple[int, int, int, list[bytes]]
-# parent sequence, track, position
-Regions = defaultdict[tuple[int, int, int], list[Sequence]]
+# Tables of the directory
+METER = 1
+TEMPO = 3
+AUDIO_FILES = 11
+MIXERS = 14
+OBJECTS = 20
+MARKERS = 22
+SEQUENCES = 23
+TEXTS = 32
+TABLES = 33
+
+
+class Sequence(NamedTuple):
+    name: bytes
+    color: int
+    length: int
+    rows: list[tuple[int, int]]  # type, mixer object
+    words: list[bytes]  # events
 
 
 class Legacy:
+    directory = 0xE84
+
     def __init__(self, data: bytes):
         self.data = data
         if data[:4] not in BYTE_ORDERS:
             raise ValueError("not a Logic song")
         self.order = BYTE_ORDERS[data[:4]]
         self.version = self.get("H", 4)
+        self.wide = self.version == LOGIC_7  # later ones have 8 bit names
         self.records: list[Record] = []
+        self.tracks: list[int] = []  # mixer objects of the arrangement
+        self.base = self.get("I", 0x0C)  # memory address of the file
+        starts = [self.pointer(self.directory + 4 * i) for i in range(TABLES + 1)]
+        self.start = starts[-1]  # of the objects, a pointer there is null
+        if starts != sorted(starts) or self.start > len(data):
+            raise ValueError("invalid directory")
+        self.tables = list(zip(starts, starts[1:]))
 
     def fields(self, fmt: str, offset: int) -> tuple[Any, ...]:
         return struct.unpack_from(self.order + fmt, self.data, offset)
 
     def get(self, fmt: str, offset: int) -> Any:
         return self.fields(fmt, offset)[0]
+
+    def pointer(self, offset: int) -> int:
+        """
+        Read a pointer and return it as a file offset.
+        """
+        return (self.get("I", offset) - self.base) & 0xFFFFFFFF
+
+    def table(self, index: int) -> dict[int, int]:
+        """
+        Return the offsets of the objects of a table, by number.
+        """
+        first, end = self.tables[index]
+        pointers = (self.pointer(offset) for offset in range(first, end, 4))
+        return {
+            i: offset
+            for i, offset in enumerate(pointers)
+            if self.start < offset < len(self.data)
+        }
 
     def name(self, offset: int, wide: bool) -> bytes:
         if wide:
@@ -69,219 +113,132 @@ class Legacy:
     ):
         self.records.append(Record(tag, cls, idx, ordinal, slot, 0, bytes(payload)))
 
-    def events(self, offset: int) -> tuple[list[bytes], int] | None:
+    def events(self, offset: int) -> list[bytes]:
         """
-        Return the words of an event list in little endian and the offset of its
-        end, or None if there is no valid list.
+        Return the words of an event list in little endian.
         """
-        words = []
-        while offset + 16 <= len(self.data):
+        words: list[bytes] = []
+        while not words or int.from_bytes(words[-1][4:8], "little") != END:
             word = self.data[offset : offset + 16]
+            if len(word) < 16:
+                raise ValueError("truncated event list")
             if self.order == ">":
                 word = word[7::-1] + word[:7:-1]
-            offset += 16
-            pos = int.from_bytes(word[4:8], "little")
             words.append(word)
-            if pos == END:
-                return words, offset
-            if not pos & 0x80000000 and pos > 0x4000000:
-                return None
-            if pos & 0x80000000 and len(words) == 1:
-                return None
-        return None
+            offset += 16
+        return words
 
-    def sequences(self) -> list[Sequence]:
+    def sequence(self, offset: int) -> Sequence:
         """
-        Find the sequences: a struct, optional text settings, one row per track
-        and a list of events.
+        Read a sequence: a struct, optional text settings, one row per track and
+        a list of events.
         """
-        if self.order == "<":
-            pattern = re.compile(rb"(?=.[\x03-\x7f][\0-\x7f]\0{13})", re.S)
-        else:
-            pattern = re.compile(rb"(?=[\x03-\x7f].\0[\0-\x7f]\0{12})", re.S)
-        found = []
-        offset = 0
-        while m := pattern.search(self.data, offset):
-            offset = m.start()
-            size = self.get("H", offset)
-            rows, text = divmod(size - SEQUENCE, ROW)
-            valid = rows >= 0 and offset + size + 16 <= len(self.data)
-            if valid and text:
-                text = self.get("H", offset + SEQUENCE)
-                rows, rest = divmod(size - SEQUENCE - text, ROW)
-                valid = text >= 40 and rows >= 0 and rest == 0
-            events = self.events(offset + size) if valid else None
-            if events is None:
-                offset += 1
-                continue
-            found.append((offset, offset + size, rows, events[0]))
-            offset = events[1]
-        return found
+        size = self.get("H", offset)
+        rows, text = divmod(size - SEQUENCE, ROW)
+        if text:
+            rows = (size - SEQUENCE - self.get("H", offset + SEQUENCE)) // ROW
+        end = offset + size
+        return Sequence(
+            self.name(offset + 0x10, self.wide),
+            self.get("H", offset + 0x220) >> 8,
+            self.get("I", offset + (0x250 if self.wide else 0x254)),
+            [
+                (self.data[row], self.get("I", row + 8))
+                for row in range(end - ROW * rows, end, ROW)
+            ],
+            self.events(end),
+        )
 
     def add_sequence(self, cls: int, number: int, seq: Sequence):
-        offset, end, rows, words = seq
-        name = self.name(offset + 0x10, self.version == UTF16_NAMES)
+        name = seq.name
         payload = bytes(0x10) + struct.pack("<H", len(name)) + name
         # The first colors are the ones of the second row in Logic Pro X, in
         # reverse order. Zero is the default color.
-        color = self.get("H", offset + 0x220) >> 8
+        color = seq.color
         if 1 <= color <= 24:
             color = 49 - color
         elif color != 127:
             color = 0
         payload += bytes(len(name) % 2 + 9) + bytes([color]) + bytes(0x3C - 10)
-        payload += struct.pack("<I", self.get("I", offset + 0x254))
+        payload += struct.pack("<I", seq.length)
         idx = number << 18
         self.add("MSeq", idx, payload, cls)
-        for row in range(end - ROW * rows, end, ROW):
-            slot = self.get("I", row + 8)
-            self.add("Trak", idx, struct.pack("<B7xI8x", self.data[row], slot), cls)
-        self.add("EvSq", idx, b"".join(words), cls)
+        for row in seq.rows:
+            self.add("Trak", idx, struct.pack("<B7xI8x", *row), cls)
+        self.add("EvSq", idx, b"".join(seq.words), cls)
 
     def translate_sequences(self):
-        found = self.sequences()
-        regions: Regions = defaultdict(list)
-        arrange: Sequence | None = None
-        tempo: Sequence | None = None
-        meter: Sequence | None = None
-        markers: Sequence | None = None
-        for seq in found:
-            offset, _, rows, words = seq
-            parent = self.get("I", offset + 0x2F0)
-            row = self.get("h", offset + 0x2EC)
-            pos = self.get("i", offset + 0x2F8)
-            status = words[0][0]
-            is_list = rows and status in (0x20, 0x24, 0xF1)
-            if parent == 4 * ARRANGE and row == -1 and is_list:
-                # the last one is in use, others belong to the undo history
-                arrange = seq
-            elif parent:
-                regions[parent // 4, -row, pos].append(seq)
-            elif status == 0x60:
-                tempo = tempo or seq
-            elif status in (0x30, 0x32):
-                meter = meter or seq
-            elif status == 0x12:
-                markers = markers or seq
-        if arrange is None or tempo is None or meter is None:
-            raise ValueError("arrange, tempo or signature list not found")
-        self.add_sequence(3, 0, tempo)
-        self.add_sequence(1, 0, meter)
-        if markers:
-            self.add_sequence(0x16, 1, markers)
-        shift = self.start_shift(arrange, regions)
-        self.add_children(ARRANGE, arrange, regions, shift, set())
-
-    def placements(self, words: list[bytes]) -> Iterator[tuple[int, int, int]]:
-        """
-        Yield the position, track and number of all placed sequences.
-        """
-        for i, word in enumerate(words[:-2]):
-            if word[0] == 0x20 and not word[7] & 0x80:
-                pos = int.from_bytes(word[4:8], "little", signed=True)
-                track = int.from_bytes(words[i + 1][4:6], "little")
-                child = int.from_bytes(words[i + 2][:4], "little") // 4
-                yield pos - REGION_ORIGIN, track, child
-
-    def start_shift(self, arrange: Sequence, regions: Regions) -> int:
-        """
-        Sequences store their position relative to the start of the song and
-        placements store it relative to the first bar. Find the difference that
-        fits most sequences.
-        """
-        votes: Counter[int] = Counter()
-        starts = defaultdict(set)
-        for number, track, pos in regions:
+        self.add_sequence(1, 0, self.sequence(self.table(METER)[0]))
+        self.add_sequence(3, 0, self.sequence(self.table(TEMPO)[0]))
+        if 1 in self.table(MARKERS):
+            self.add_sequence(0x16, 1, self.sequence(self.table(MARKERS)[1]))
+        for number, offset in self.table(SEQUENCES).items():
+            seq = self.sequence(offset)
+            self.add_sequence(0x17, number, seq)
             if number == ARRANGE:
-                starts[track].add(pos)
-        for pos, track, _ in self.placements(arrange[3]):
-            votes.update(start - pos for start in starts[track])
-        return max(votes, key=lambda v: (votes[v], -abs(v)), default=0)
+                self.tracks = [obj // 4 for _, obj in seq.rows]
 
-    def add_children(
-        self, number: int, seq: Sequence, regions: Regions, shift: int, done: set[int]
+    def add_audio_file(self, index: int, name: str, rate: int):
+        wide = name.encode("utf-16-le")
+        payload = bytes(8) + struct.pack("<H", len(wide) // 2) + wide
+        payload += b"EVAW" + bytes(0x10) + struct.pack("<I", rate)
+        self.add("AuFl", index << 18, payload)
+
+    def add_audio_region(
+        self, index: int, number: int, start: int, length: int, name: bytes
     ):
-        done.add(number)
-        self.add_sequence(0x17, number, seq)
-        for pos, track, child in self.placements(seq[3]):
-            matches = regions[number, track, pos + shift]
-            if matches and child not in done:
-                self.add_children(child, matches.pop(), regions, shift, done)
+        payload = struct.pack("<6xI12xI48xH", start, length, len(name)) + name
+        self.add("AuRg", index << 18, payload, ordinal=number << 16)
 
-    def audio_files(self) -> dict[int, int]:
+    def add_object(self, number: int, name: bytes, strip: int, audio: bool):
         """
-        Find the audio files that are in use. Each file is stored with the index
-        of the next one in the list. The indexes themselves are not stored, but
-        file identifiers grow along the list. Older copies come from the undo
-        history: use the longest list without gaps, starting from the end.
+        Add a mixer object. The strip is a rank in all strips sorted by type.
         """
-        files = {}
-        used = []
-        for m in re.finditer(b"LFUA" if self.order == "<" else b"AUFL", self.data):
-            offset = m.start() - 0x208
-            if offset < 8 or offset + AUDIO_FILE > len(self.data):
-                continue
-            size = AUDIO_FILE + 8 + AUDIO_REGION * self.get("I", offset + 0x404)
-            if self.get("I", offset - 4) == size:
-                files[offset] = self.get("h", offset - 6) // 4
-        links: dict[int, int] = {}
-        for offset, following in reversed(files.items()):
-            if links.setdefault(following, offset) == offset and -1 in links:
-                missing = set(range(len(links))) - links.keys()
-                if len(missing) == 1:
-                    first = missing.pop()
-                    used = list(links.values())
-        for sign in (-1, 1):  # some identifiers are not unique
-            found = {}
-            index = first if used else -1
-            for offset in sorted(
-                used, key=lambda o: (self.get("I", o + 0x408), sign * o)
-            ):
-                found[index] = offset
-                index = files[offset]
-            if index == -1 and len(found) == len(used):
-                return found
-        return {}
+        payload = bytes(0x9E) + struct.pack("<H", len(name)) + name
+        payload += bytes(len(name) % 2) + struct.pack("<H3x?", strip, audio)
+        self.add("Envi", 4 * number << 16, payload)
+
+    def add_text(self, number: int, text: bytes):
+        self.add("TxSq", 4 * number << 16, bytes(0x62) + text)
 
     def translate_audio(self):
-        for index, offset in self.audio_files().items():
+        for index, offset in self.table(AUDIO_FILES).items():
+            offset += 8
             block = offset + 0x3D0
             name = self.name(offset + 8, True).decode()
             if not name:
                 raw = self.data[offset + 0x212 : offset + 0x252].split(b"\0")[0]
                 name = raw.decode("mac-roman")
-            wide = name.encode("utf-16-le")
-            payload = bytes(8) + struct.pack("<H", len(wide) // 2) + wide
-            payload += b"EVAW" + bytes(0x10)
-            payload += struct.pack("<I", self.get("I", block + 0x14))
-            self.add("AuFl", index << 18, payload)
+            self.add_audio_file(index, name, self.get("I", block + 0x14))
             for k in range(self.get("I", block + 0x34)):
                 region = offset + AUDIO_FILE + k * AUDIO_REGION
-                title = self.name(region + 0x4A, self.version == UTF16_NAMES)
-                payload = struct.pack(
-                    "<6xI12xI48xH",
+                self.add_audio_region(
+                    index,
+                    k,
                     self.get("I", region + 6),
                     self.get("I", region + 0x16),
-                    len(title),
+                    self.name(region + 0x4A, self.wide),
                 )
-                self.add("AuRg", index << 18, payload + title, ordinal=k << 16)
 
-    def translate_objects(self):
+    def mixer_object(self, offset: int) -> tuple[bytes, int, int]:
         """
-        Mixer objects of the environment.
+        Return the name, strip number and audio driver of a mixer object.
         """
-        for m in re.finditer(rb"(?=..[\0\x40]{2}\0{12}.{100}\x20)", self.data, re.S):
-            offset = m.start()
-            size, inner = self.get("H", offset), self.get("H", offset + 0x72)
-            if size < 0x2A4 or size > 0x2000 or not 0 <= size - inner <= 16:
-                continue
-            name = self.name(offset + 0x9E, self.version == UTF16_NAMES)
-            name = name or self.name(offset + 0x75, False)
-            payload = bytes(0x9E) + struct.pack("<H", len(name)) + name
-            payload += bytes(len(name) % 2)
-            payload += struct.pack("<H", self.get("H", offset + 0x29E))
-            payload += self.data[offset + 0x2A0 : offset + 0x2A4]
-            self.add("Envi", self.get("I", offset + 0x10) << 16, payload)
+        name = self.name(offset + 0x9E, self.wide)
+        name = name or self.name(offset + 0x75, False)
+        return name, self.get("H", offset + 0x29E), self.data[offset + 0x2A3]
+
+    def translate_mixer(self):
+        """
+        There is one set of strips per audio driver, all tracks use the same.
+        """
+        objects = {i: self.mixer_object(o) for i, o in self.table(OBJECTS).items()}
+        used = [objects[i][2] for i in self.tracks if i in objects]
+        driver = next((d for d in used if d in DRIVERS), None)
+        for number, (name, strip, kind) in objects.items():
+            self.add_object(number, name, strip, kind == driver)
+        if driver is not None:
+            self.translate_strips(self.table(MIXERS)[8 + driver])
 
     def strips(self, offset: int) -> dict[tuple[int, int], list[tuple[int, int]]]:
         """
@@ -292,42 +249,30 @@ class Legacy:
             size, kind, number, _, magic = struct.unpack_from(
                 self.order + "IHHHH", self.data, offset
             )
-            if magic not in (0x1234, 0x1235) or kind > 0x4C or (kind, number) in found:
+            if (
+                magic not in (0x1234, 0x1235)
+                or kind > STRIPS[-1]
+                or (kind, number) in found
+            ):
                 break
-            if kind >= 0x40:
+            if kind in STRIPS:
                 chunks = found[kind, number] = []
             chunks.append((offset, size))
             offset += size
         return found
 
-    def translate_mixer(self):
-        """
-        There is one set of strips per audio driver, and some in the undo
-        history. The largest one is used.
-        """
-        start = struct.pack(self.order + "H", 0)
-        magic = rb"(?:\x34\x12|\x35\x12)" if self.order == "<" else rb"\x12[\x34\x35]"
-        kind = rb"[\x40-\x4c]\0" if self.order == "<" else rb"\0[\x40-\x4c]"
-        pattern = re.compile(
-            rb"(?=.{4}" + kind + start + rb".{2}" + magic + rb")", re.S
-        )
-        mixer: dict[tuple[int, int], list[tuple[int, int]]] = {}
-        end = 0
-        for m in pattern.finditer(self.data):
-            if m.start() < end:
-                continue
-            found = self.strips(m.start())
-            end = sum(list(found.values())[-1][-1]) if found else 0
-            if len(found) > len(mixer):
-                mixer = found
-        if not mixer:
-            raise ValueError("mixer not found")
+    def translate_strips(self, offset: int):
+        while self.get("H", offset + 4) not in STRIPS:
+            offset += self.get("I", offset)  # settings of the driver
+        mixer = self.strips(offset)
         for i, chunks in enumerate(mixer.values()):
             for offset, size in chunks:
                 chunk = bytearray(self.data[offset : offset + size])
                 chunk[4:8] = struct.pack("<2H", *self.fields("2H", offset + 4))
                 if offset == chunks[0][0]:
-                    chunk[0x74:0x78] = struct.pack("<I", self.get("I", offset + 0x74))
+                    # the precise volume is not always set
+                    volume = self.get("I", offset + 0x74) or chunk[0x55] << 24
+                    chunk[0x74:0x78] = struct.pack("<I", volume)
                     self.add("AuCO", MIXER, chunk, ordinal=i << 16)
                 elif self.get("H", offset + 4) in (1, 2):
                     if self.order == ">":
@@ -335,15 +280,16 @@ class Legacy:
                     self.add("AuCU", MIXER, chunk, ordinal=i << 16)
 
     def translate_texts(self):
-        for i, m in enumerate(re.finditer(rb"\{\\rtf[^\0]*", self.data), 1):
-            self.add("TxSq", 4 * i << 16, bytes(0x62) + m[0])
+        for number, offset in self.table(TEXTS).items():
+            self.add_text(number, self.data[offset + 0x62 :].split(b"\0", 1)[0])
+
+    def translate(self) -> list[Record]:
+        self.translate_sequences()
+        self.translate_audio()
+        self.translate_mixer()
+        self.translate_texts()
+        return self.records
 
 
 def parse(data: bytes) -> list[Record]:
-    song = Legacy(data)
-    song.translate_sequences()
-    song.translate_audio()
-    song.translate_objects()
-    song.translate_mixer()
-    song.translate_texts()
-    return song.records
+    return Legacy(data).translate()

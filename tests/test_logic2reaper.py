@@ -82,6 +82,29 @@ def project() -> bytes:
     return projectdata.MAGIC + bytes(12) + le32(len(body)) + bytes(4) + body
 
 
+def directory(
+    order: str, header: bytes, start: int, tables: dict[int, dict[int, bytes]]
+) -> bytes:
+    """
+    Memory dump of the objects of a song, preceded by tables of pointers.
+    """
+    base = 0x2BEA0000
+    first = start + 4 * (legacy.TABLES + 1)
+    end = first + 4 * sum(max(t) + 1 for t in tables.values())
+    starts, pointers, objects = [], b"", b"undo history"
+    for i in range(legacy.TABLES):
+        starts.append(base + first + len(pointers))
+        table = tables.get(i, {})
+        for k in range(max(table, default=-1) + 1):
+            offset = end + len(objects) if k in table else end
+            pointers += struct.pack(order + "I", base + offset)
+            objects += table.get(k, b"")
+    starts.append(base + end)
+    head = header.ljust(12, b"\0") + struct.pack(order + "I", base)
+    head = head.ljust(start, b"\0") + struct.pack(f"{order}{len(starts)}I", *starts)
+    return head + pointers + objects
+
+
 def legacy_project(order: str) -> bytes:
     """
     Same song as project(), in the older format.
@@ -103,9 +126,6 @@ def legacy_project(order: str) -> bytes:
         evs: list[bytes],
         rows: bytes = b"",
         length: int = 0,
-        row: int = 0,
-        parent: int = 0,
-        pos: int = 0,
         color: int = 0,
     ) -> bytes:
         head = struct_(
@@ -113,9 +133,6 @@ def legacy_project(order: str) -> bytes:
             _00=("H", 814 + len(rows)),
             _220=("H", color << 8),
             _254=("I", length),
-            _2ec=("h", row),
-            _2f0=("I", parent),
-            _2f8=("i", pos),
         )
         head[0x10 : 0x10 + len(name)] = name
         return bytes(head) + rows + swap(words(*evs))
@@ -134,13 +151,12 @@ def legacy_project(order: str) -> bytes:
     note = event(32, _00=b"\x93", _04=le32(38400 + 480), _0b=b"\x50\x3c", _1c=le32(240))
     tempo = event(32, _00=b"\x60", _04=le32(38400), _10=le32(600000))
     meter = event(80, _00=b"\x30", _0b=b"\2\3")
-    row = struct_(60, _08=("I", 0x58))
+    row = struct_(60, _08=("I", 4 * 22))
     row[0] = 1
     obj = struct_(
         0x3BA,
         _00=("H", 0x3BA),
         _02=("H", 0x4040),
-        _10=("I", 0x58),
         _72=("H", 0x3BA),
         _29e=("H", 1),
     )
@@ -154,40 +170,44 @@ def legacy_project(order: str) -> bytes:
         _74=("I", 45 << 24),
     )
     strip[0x59] = 127
+    driver = struct.pack(order + "I4H", 12, 0xC0, 0, 0, 0x1234)
     magic = b"\x23\x47\xc0\xab" if order == "<" else b"\xab\xc0\x47\x13"
-    return b"".join(
-        (
-            magic + struct.pack(order + "H", 0x05DB) + bytes(18),
-            seq(b"tempo", [tempo]),
-            seq(b"meter", [meter]),
-            seq(b"old", [placement], bytes(row) * 2, row=-1, parent=4),
-            obj,
-            strip,
-            # positions in sequences are relative to the start of the song
-            seq(b"riff", [note], length=960, row=-1, parent=4, pos=7680, color=24),
-            seq(b"song", [placement], bytes(row), row=-1, parent=4),
-        )
+    return directory(
+        order,
+        magic + struct.pack(order + "H", 0x05DB),
+        0xE84,
+        {
+            legacy.METER: {0: seq(b"meter", [meter])},
+            legacy.TEMPO: {0: seq(b"tempo", [tempo])},
+            legacy.MIXERS: {9: driver + strip},
+            legacy.OBJECTS: {22: obj},
+            legacy.SEQUENCES: {
+                1: seq(b"song", [placement], bytes(row)),
+                5: seq(b"riff", [note], length=960, color=24),
+            },
+        },
     )
 
 
 class LegacyTest(unittest.TestCase):
-    def test_import(self):
+    def check(self, records: list[projectdata.Record]) -> Song:
+        song = logicx.Importer("a.logic", records).convert()
+        self.assertEqual(song.warnings, [])
+        self.assertEqual(song.tempos, [(0, 60.0)])
+        self.assertEqual(song.meters, [(0, 3, 4)])
+        (track,) = song.tracks
+        self.assertEqual((track.name, track.volume, track.pan), ("piano", 0.25, 1.0))
+        (item,) = track.items
+        assert isinstance(item, MidiItem)
+        self.assertEqual((item.name, item.tick), ("riff", 3840))
+        self.assertEqual((item.color, track.color), (0x852F16, 0x852F16))
+        self.assertEqual(item.notes, [Note(480, 240, 3, 62, 80)])
+        return song
+
+    def test_logic(self):
         for order in "<>":
             with self.subTest(order=order):
-                records = legacy.parse(legacy_project(order))
-                song = logicx.Importer("a.logic", records).convert()
-                self.assertEqual(song.warnings, [])
-                self.assertEqual(song.tempos, [(0, 60.0)])
-                self.assertEqual(song.meters, [(0, 3, 4)])
-                (track,) = song.tracks
-                self.assertEqual(
-                    (track.name, track.volume, track.pan), ("piano", 0.25, 1.0)
-                )
-                (item,) = track.items
-                assert isinstance(item, MidiItem)
-                self.assertEqual((item.name, item.tick), ("riff", 3840))
-                self.assertEqual((item.color, track.color), (0x852F16, 0x852F16))
-                self.assertEqual(item.notes, [Note(480, 240, 3, 62, 80)])
+                self.check(legacy.parse(legacy_project(order)))
 
 
 class LogicxTest(unittest.TestCase):

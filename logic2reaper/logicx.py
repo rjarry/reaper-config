@@ -213,6 +213,9 @@ class Importer:
             if track.name != "No Output":
                 self.warnings.append(f"{track.name}: external MIDI track")
             return track
+        if u16(tail, 0) > len(self.strips):
+            self.warnings.append(f"{track.name}: mixer channel not found")
+            return track
         ordinal, strip = self.strips[u16(tail, 0) - 1]
         track.volume = (u32(strip, 0x74) / (UNITY << 24)) ** 2
         track.pan = panning(strip[0x59])
@@ -260,9 +263,11 @@ class Importer:
             loop=self.loop_length(ev),
             color=seq.color,
         )
-        dynamics = DYNAMICS.get(ev[0x31])
+        dynamics = DYNAMICS.get(ev[0x31] & 0x7F)
         if dynamics is None:
-            self.warnings.append(f"{seq.name}: unknown dynamics setting {ev[0x31]}")
+            self.warnings.append(
+                f"{seq.name}: unknown dynamics setting {ev[0x31] & 0x7F}"
+            )
             dynamics = 1.0
         for e in seq.events:
             kind = e[0] & 0xF0
