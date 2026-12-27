@@ -163,7 +163,10 @@ def plugin_settings(data: bytes) -> tuple[str, dict[int, int]]:
         if not 0 < key < 256:
             break
         params[key] = value
-    return text(data[start : start + 64]), params
+    name = text(data[start : start + 64])
+    if name and not name.lower().endswith(".exs"):
+        name += ".exs"  # older versions do not store it
+    return name, params
 
 
 def parse(data: bytes) -> Instrument:

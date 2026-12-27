@@ -104,7 +104,7 @@ class Exs2SfzTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             tmp = Path(t).resolve()
             (tmp / "hat.wav").touch()
-            (tmp / "Kit").write_bytes(instrument("<"))
+            (tmp / "Kit.exs").write_bytes(instrument("<"))
             song = Song("s", [(0, 60.0)], [(0, 4, 4)])
             for magic, order, velocity in (
                 (b"PMAS1MAS", "<", -40),
@@ -128,14 +128,15 @@ class Exs2SfzTest(unittest.TestCase):
         self.assertIn(a.encode() + b"\0", chunk)
 
     def test_same_in_all_songs(self):
-        name = "DrumKIT Diabeteman.exs"
+        name = "DrumKIT Diabeteman"
         with tempfile.TemporaryDirectory() as t:
             tmp = Path(t).resolve()
             (tmp / "hat.wav").touch()
-            (tmp / name).write_bytes(instrument("<"))
+            (tmp / f"{name}.exs").write_bytes(instrument("<"))
             song = Song("s", [(0, 60.0)], [(0, 4, 4)])
-            for velocity in (-40, -60):
-                data = b"PMAS1MAS" + name.encode().ljust(64, b"\0")
+            # old songs do not store the extension
+            for velocity, ext in (-40, ".exs"), (-60, ""):
+                data = b"PMAS1MAS" + (name + ext).encode().ljust(64, b"\0")
                 data += struct.pack("<4i", exs.VELOCITY, velocity, 0, 0)
                 plugin = Plugin(0, "EXS24", "", "CLEM", data)
                 song.tracks.append(Track("t", plugins=[plugin]))

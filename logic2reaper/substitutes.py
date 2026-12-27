@@ -17,7 +17,7 @@ SUBSTITUTES = {
     "attitude bass.exs": "MUSICMAN 1.exs",
     "church choir.exs": f"{SSO}/Chorus - Notation/Mixed Chorus.sfz",
     "classical acoustic guitar.exs": "PIZZ Cellos.exs",
-    "kit genista-sonor-brass": "DrumKIT Genista-Sonor-Brass.exs",
+    "kit genista-sonor-brass.exs": "DrumKIT Genista-Sonor-Brass.exs",
     "steinway piano.exs": PIANO,
     "string ensemble.exs": f"{SSO}/Strings - Notation/All Strings Sustain.sfz",
     "trumpet section.exs": f"{SSO}/Brass - Notation/Trumpets Sustain (looped).sfz",
