@@ -51,6 +51,9 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
   package since builds without an API key cannot sign in. To update it, change its
   version and checksum in the `Makefile` and delete `~/.vst3/TONE3000.vst3`.
 
+- The [Six Sines](https://github.com/baconpaul/six-sines) FM synthesizer, which replaces
+  FM7, is downloaded to `~/.vst3` in the same way.
+
 - [setBfree](https://github.com/pantherb/setBfree), an emulation of the Hammond
   B3, is installed from the Fedora repositories with `sudo dnf`.
 
@@ -147,6 +150,13 @@ The EVB3 organ becomes setBfree. The drawbars, scanner vibrato, volume and rotor
 are converted, as well as the harmonic of the percussion. Its level and decay, the
 distortion, reverb, equalizer and morphing are not. All notes go to the upper manual,
 the ones above its 5 octaves are lowered.
+
+FM7 becomes Six Sines. The matrix, tuning, envelopes, key scaling and velocity come from
+the song. An operator of Six Sines only modulates the next ones: they are reordered, and
+the modulations that loop back are reported and not converted. There is no filter, the
+operators that go through it are only made quieter. The strength of the modulations, the
+speed of the LFOs and most waveforms are estimates. The effects, pitch envelope,
+portamento, noise and saturator are ignored.
 
 Songs do not seem to tell which plugins are bypassed: disable the effects that you
 do not want.

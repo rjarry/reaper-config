@@ -7,6 +7,8 @@ SWS = $(PLUGINS)/reaper_sws-x86_64.so
 JS = $(PLUGINS)/reaper_js_ReaScriptAPI64.so
 AMP = $(HOME)/.vst3/TONE3000.vst3
 AMP_PRESETS = $(HOME)/.config/TONE3000/Presets/Factory
+# make does not support spaces in file names
+FM = $(HOME)/.vst3/Six-Sines.vst3
 SFZ = $(HOME)/.local/share/sfz
 SFIZZ = $(HOME)/.config/SFZTools/sfizz/settings.xml
 PIANO = $(SFZ)/AccurateSalamander
@@ -20,6 +22,8 @@ $(JS): url = https://raw.githubusercontent.com/juliansader/ReaExtensions/master/
 $(JS): sha256 = 5b06fd605ebcfed82cea39dabec180fa9905edc58a0d08c629d0672eba5f49ae
 $(AMP): url = https://github.com/tone-3000/tone3000-plugin/releases/download/v0.0.14/TONE3000-v0.0.14-linux-x64.tar.gz
 $(AMP): sha256 = a498c699f5ad49574c9edd3654f91543d3735cdee40ffb05b201b00abb0adfae
+$(FM): url = https://github.com/baconpaul/six-sines/releases/download/v1.2.1/six-sines-Linux-2026-07-20-18ecb36.zip
+$(FM): sha256 = 9b5353eebfec3e462c80ed8c0f53c965e6262bb38537518159cce71de7eace41
 # official mirror, linked from https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/
 $(PIANO): url = https://archive.org/download/httpswww.ir.isas.jaxa.jpcyamauchaccuratesalamander/AccurateSalamanderGrandPianoV6.3a_48khz24bit_flac.zip
 $(PIANO): sha256 = 06cce9a0056e4deb48f1b2af64b5104717090340c40dde75c7257c42aedceb00
@@ -37,7 +41,7 @@ check-closed:
 
 # The key map, the scripts and the effects are symlinks: changes made in REAPER end up here.
 .PHONY: install
-install: check-closed $(SWS) $(JS) $(AMP) $(ORGAN) $(SFIZZ) $(PIANO) $(SSO) $(EXS24)
+install: check-closed $(SWS) $(JS) $(AMP) $(FM) $(ORGAN) $(SFIZZ) $(PIANO) $(SSO) $(EXS24)
 	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" \
 		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
 	python3 config/merge-ini.py config/mouse.ini $(REAPER_DIR)/reaper-mouse.ini
@@ -68,6 +72,17 @@ $(AMP): | check-closed
 	cp $@.tmp/factory-presets/* $(AMP_PRESETS)/
 	mv $@.tmp/TONE3000.vst3 $@
 	rm -r $@.tmp $@.tar.gz
+
+# the library must have the same name as its folder
+$(FM): | check-closed
+	mkdir -p $(@D)
+	curl -fL -o $@.zip $(url)
+	echo "$(sha256)  $@.zip" | sha256sum -c
+	unzip -qo $@.zip 'six-sines_assets/Six Sines.vst3/*' -d $@.tmp
+	mv $@.tmp/six-sines_assets/Six\ Sines.vst3 $@.tmp/new
+	mv $@.tmp/new/Contents/x86_64-linux/Six\ Sines.so $@.tmp/new/Contents/x86_64-linux/Six-Sines.so
+	mv $@.tmp/new $@
+	rm -r $@.tmp $@.zip
 
 $(ORGAN): | check-closed
 	sudo dnf install lv2-setBfree-plugins

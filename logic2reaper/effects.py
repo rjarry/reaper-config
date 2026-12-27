@@ -4,7 +4,7 @@ Replace the effects and the instruments of Logic with other plugins.
 
 import struct
 
-from . import amps, cockos, compressors, es2, organs, pianos, septima, synths
+from . import amps, cockos, compressors, es2, fm7, organs, pianos, septima, synths
 from .song import Effect, MidiItem, Plugin, Song, Track
 
 
@@ -34,6 +34,8 @@ def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
             return es2.es2(plugin, warnings)
         case "EVB3":
             return organs.evb3(plugin, warnings)
+        case "FM7":
+            return fm7.fm7(plugin, warnings)
     return compressors.convert(plugin, warnings)
 
 

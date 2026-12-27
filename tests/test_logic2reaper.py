@@ -12,6 +12,7 @@ from logic2reaper import (
     cockos,
     compressors,
     effects,
+    fm7,
     legacy,
     logicx,
     lso,
@@ -636,6 +637,82 @@ class InstrumentsTest(unittest.TestCase):
         self.assertLessEqual({f"n|M {x}" for x in expected}, set(lines))
         self.assertEqual(lines[-4:], ["n|", ">", ">", ">"])
         self.assertEqual(len(song.warnings), 2)
+
+    def test_fm7(self):
+        def program(name: bytes, ratio: float) -> bytes:
+            header = bytearray(434)
+            header[9], header[74], header[75], header[76] = 0xF4, 1, 1, 1
+            header[92:95], header[128:131] = bytes([1] * 3), bytes([1, 5, 1])
+            header[209] = 50  # velocity of A
+            struct.pack_into("<3f", header, 137, ratio, 1, 0)
+            struct.pack_into("<f", header, 181, 7)
+            curves = b""
+            for i in range(51):
+                values = [500, 100, 50] if i < 9 else [1, 0.5, 0] if i < 18 else [0.5]
+                values = [0, 60, 127] if 27 <= i < 35 else values
+                values = [0, 0, 0] if i >= 35 else values
+                values = values * 3 if len(values) == 1 else values
+                curves += struct.pack("<B3f", 2, *values)
+            matrix = bytearray(134)
+            # A modulates B, and C modulates itself and A, B goes to the left
+            matrix[1], matrix[22], matrix[24], matrix[11 + 8] = 100, 50, 100, 50
+            matrix[11 + 9] = 0x9D
+            texts = b"".join(struct.pack("<I", len(x)) + x for x in (name, b"", b"me"))
+            return (
+                struct.pack("<2I", 0x66, 0x20BD)
+                + texts
+                + bytes(4)
+                + header
+                + (curves + matrix)
+            )
+
+        # the last program is the current one
+        data = bytes(100) + program(b"Bank", 1) + program(b"Lead", 2)
+        track = Track("t", plugins=[Plugin(0, "FM7", "", "", data)])
+        song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
+        effects.convert_song(song)
+        (effect,) = track.effects
+        root = ElementTree.fromstring(effect.state[8:-8])
+        self.assertEqual(root.get("name"), "Lead")
+        values = {int(p.get("id")): float(p.get("v")) for p in root.iter("p")}
+        place = next(i for i in range(6) if values.get(1500 + 250 * i) == 1)
+        # each operator is after the ones that modulate it
+        slow = next(i for i in range(6) if values.get(1512 + 250 * i) == 7)
+        b = next(i for i in range(6) if values.get(20001 + 100 * i) == 1)
+        self.assertLess(slow, place)
+        self.assertLess(place, b)
+        self.assertEqual(values[1506 + 250 * slow], 0)
+        self.assertEqual(values[1682 + 250 * b], 5)
+        cell = 30000 + 200 * (b * (b - 1) // 2 + place)
+        self.assertEqual(values[cell], 0.5)
+        self.assertEqual((values[cell + 70], values[cell + 71]), (5000, 0.5))
+        self.assertEqual(values[cell + 6], 0.5)
+        self.assertEqual(values[10000 + 100 * slow], 0.4)
+        self.assertEqual(values[10028 + 100 * slow], 1)
+        self.assertEqual(
+            (values[20000 + 100 * b], values[20015 + 100 * b]), (0.25, -0.99)
+        )
+        self.assertEqual(values[50402], -12)
+        # approximate, and the pitch envelope is ignored
+        self.assertEqual(len(song.warnings), 2)
+
+    def test_fm7_order(self):
+        matrix = [[0] * 11 for _ in range(8)]
+        matrix[5][0], matrix[0][5], matrix[2][2] = 80, 20, 50
+        order, lost = fm7.best_order(matrix)
+        self.assertLess(order.index(5), order.index(0))
+        self.assertEqual(lost, ["A to F"])
+
+    def test_fm7_envelope(self):
+        # two decays, then a release that does not end
+        times, slopes = (10, 100, 1000, 200), (0.5,) * 4
+        e = fm7.simplify(times, (1, 0.5, 0.2, 0.1), slopes, 2)
+        self.assertEqual((e.first.ms, e.middle, e.decay.ms), (100, 0.5, 1000))
+        self.assertAlmostEqual(e.sustain, 0.4)
+        self.assertEqual(e.release.ms, fm7.LONGEST)
+        e = fm7.simplify(times, (0.9, 1, 0.9, 0), slopes, 2)
+        self.assertEqual((e.attack.ms, e.hold, e.first), (110, 1000, None))
+        self.assertEqual((e.decay.ms, e.sustain, e.release.ms), (0, 0.9, 200))
 
 
 class CompressorsTest(unittest.TestCase):
