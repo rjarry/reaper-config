@@ -190,6 +190,13 @@ class Importer:
                 song.master = track
             else:
                 song.tracks.append(track)
+        if song.master is None:
+            # older songs do not mark it, use the first stereo output
+            for number, (_, strip) in enumerate(self.strips):
+                if strip[4] == OUTPUT and u16(strip, 6) == 0:
+                    song.master = Track(name="Master")
+                    self.set_channel(song.master, number)
+                    break
         self.unroll_loops()
         self.automation(channels)
         self.route(song)

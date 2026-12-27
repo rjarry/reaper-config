@@ -286,6 +286,8 @@ class LegacyTest(unittest.TestCase):
         track, bus = song.tracks
         self.assertEqual((bus.name, bus.volume, bus.sends), ("Bus 1", 1.0, []))
         self.assertEqual(track.sends, [(bus, 0.25)])
+        assert song.master
+        self.assertEqual((song.master.volume, song.master.sends), (1.0, []))
         self.assertEqual((track.name, track.volume, track.pan), ("piano", 0.25, 1.0))
         (item,) = track.items
         assert isinstance(item, MidiItem)
