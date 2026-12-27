@@ -31,6 +31,8 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
     the output. This uses the mixer visibility of the tracks, which is saved in
     projects: the full mixer always shows all tracks.
   - `play.lua` (space bar) starts from the beginning of the loop if repeat is on.
+  - `loop.lua` turns repeat on when a loop region is selected in the ruler. Click
+    on the region or turn repeat off to clear it.
 - `reaper-kb.ini`, where REAPER stores custom keyboard and mouse wheel
   shortcuts, becomes a symlink to the one in `config/`. Changes made in the
   REAPER action list then show up in `git diff`. An existing file is renamed to
