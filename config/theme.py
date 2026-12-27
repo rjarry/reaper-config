@@ -17,9 +17,12 @@ ini = importlib.import_module("merge-ini")
 
 def color(value: str) -> str:
     """
-    Convert #rrggbb to the 0xbbggrr integer used in theme files.
+    Convert #rrggbb to the 0xbbggrr integer used in theme files. Other values are
+    left as they are.
     """
-    return str(int.from_bytes(bytes.fromhex(value.removeprefix("#")), "little"))
+    if not value.startswith("#"):
+        return value
+    return str(int.from_bytes(bytes.fromhex(value[1:]), "little"))
 
 
 def font(value: str, size: str) -> str:
