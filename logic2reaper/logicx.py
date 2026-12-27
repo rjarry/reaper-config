@@ -119,16 +119,15 @@ class Importer:
 
     def find_audio(self, name: str) -> str:
         folder = self.bundle.parent
-        if folder.name == "Project File Backups":
+        if folder.name.endswith((" Backups", ".bak")):
             folder = folder.parent
         for root in (self.bundle, folder):
             if root not in self.disk:
                 # "Undo Data" has folders named after audio files
-                self.disk[root] = {
-                    path.name.lower(): path
-                    for path in root.rglob("*")
-                    if path.is_file()
-                }
+                files = [path for path in root.rglob("*") if path.is_file()]
+                # exports may hold other versions in deeper folders
+                files.sort(key=lambda path: -len(path.parts))
+                self.disk[root] = {path.name.lower(): path for path in files}
             if name.lower() in self.disk[root]:
                 return str(self.disk[root][name.lower()].resolve())
         self.warnings.append(f"audio file not found: {name}")
