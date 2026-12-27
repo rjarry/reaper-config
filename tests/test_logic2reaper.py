@@ -512,7 +512,8 @@ class CompressorsTest(unittest.TestCase):
         xml = b'<KlanghelmMJUCjr Compress="0.25" Makeup="0.5" Timing="0" Bypass="1"/>'
         data = plistlib.dumps({"jucePluginState": b"VC2!" + bytes(4) + xml + b"\0"})
         (params,), _ = self.convert("MJUCjr", data)
-        expected = {"inGain": 12, "thrA": -4, "outGain": 0, "bypass": 1, "relModeA": 2}
+        expected = {"inGain": 5.5, "thrA": -14.5, "outGain": 6.5, "bypass": 1}
+        expected |= {"relModeA": 2, "scFreq": 200}
         self.assertLessEqual(expected.items(), params.items())
 
     def test_uad(self):

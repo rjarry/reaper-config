@@ -234,21 +234,26 @@ def mjuc(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     Klanghelm MJUC jr. Its knobs go from 0 to 48 dB and from -12 to 36 dB. The
     relation between the first one and the threshold is an estimate.
 
-    The tubes of Unfairboy are almost clean at the usual level of a track. Drive
-    them harder and compensate on the output to get the harmonics of MJUC.
+    The other settings of Unfairboy are tuned by ear to get a similar tone. MJUC jr
+    does not have a high pass filter on its side chain.
     """
     warnings.append(f"levels of {plugin.name} are approximate")
     text = properties(plugin)["jucePluginState"][8:].rstrip(b"\0")
     knobs = {k: float(v) for k, v in ElementTree.fromstring(text).attrib.items()}
-    drive = 12
+    drive = 5.5
     params = {
         "mode": VINTAGE,
         "inGain": drive,
-        "thr": max(-60, min(0, drive - 4 - 48 * knobs["Compress"])),
+        "thr": max(-60, min(0, drive - 8 - 48 * knobs["Compress"])),
         "outGain": max(-24, min(24, 48 * knobs["Makeup"] - 12 - drive)),
+        "ratio": 3.2,
         "knee": 12,
-        "tube": 45,
+        "tube": 44,
         "xfmr": 40,
+        "scFilter": 1,  # high pass
+        "scFreq": 200,
+        "limOn": 1,
+        "softClip": 1,
         "bypass": knobs["Bypass"],
     }
     match round(2 * knobs["Timing"]):
