@@ -286,7 +286,9 @@ class Importer:
                         mute=bool(e[0x0F] & 0x10),
                     )
                 )
-            elif kind in (0xA0, 0xB0, 0xC0, 0xD0, 0xE0):
+            elif kind in (0xC0, 0xD0):  # these only have one value
+                item.controls.append((pos, e[0], e[0x0B], 0))
+            elif kind in (0xA0, 0xB0, 0xE0):
                 item.controls.append((pos, e[0], e[0x0C], e[0x0B]))
             else:
                 self.warnings.append(f"{seq.name}: event {e[0]:#x} ignored")
