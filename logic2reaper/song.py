@@ -101,6 +101,8 @@ class Effect:
     chunk: bool = True  # or only the values of the parameters
     sliders: list[float] = field(default_factory=list)
     impulse: str = ""  # audio file of ReaVerb
+    # controls of a LV2 plugin without a state
+    ports: dict[str, float] = field(default_factory=dict)
     # (tick, 0..1) by number of parameter
     envelopes: dict[int, list[tuple[int, float]]] = field(default_factory=dict)
     source: Plugin | None = None

@@ -1,4 +1,5 @@
 import base64
+import json
 import plistlib
 import struct
 import tempfile
@@ -1021,6 +1022,156 @@ class CompressorsTest(unittest.TestCase):
         self.assertEqual(params["mode"], 0)
         self.assertAlmostEqual(params["opto_peak_reduction"], 40, 3)
         self.assertAlmostEqual(params["opto_gain"], 55, 3)
+
+
+class EffectsTest(unittest.TestCase):
+    def convert(self, name: str, data: bytes) -> tuple[list[Effect], list[str]]:
+        track = Track("t", plugins=[Plugin(0, name, "", "", data)])
+        song = Song("s", [(0, 90.0)], [(0, 4, 4)], tracks=[track])
+        effects.convert_song(song)
+        return track.effects, song.warnings
+
+    def logic(self, *values: float) -> bytes:
+        return b"EMAGPPST" + bytes(8) + struct.pack(f">{len(values)}f", *values)
+
+    def params(self, effect: Effect) -> dict[str, float]:
+        xml = ElementTree.fromstring(effect.state[16:-9])
+        return {p.attrib["id"]: float(p.attrib["value"]) for p in xml.iter("PARAM")}
+
+    def check(self, params: dict[str, float], **expected: float):
+        for name, value in expected.items():
+            self.assertAlmostEqual(params[name], value, 3, name)
+
+    def test_stereo_delay(self):
+        values = [30, 30, 120, 130, 40, 40, 10, 10, 5000, 490, 1, 8, 74.33, 4, 40]
+        (delay,), warnings = self.convert("St-Delay", self.logic(*values, *[1] * 7))
+        self.assertEqual(warnings, ["t: feedback of St-Delay is approximate"])
+        params = self.params(delay)
+        self.check(params, sync_l=3, rate_sync_l=3, sync_r=0, rate_r=0.533)
+        self.check(params, feedback=0.5, mix=0.214, out_gain=-3.098)
+        self.check(params, inputeq_band1_freq=490, inputeq_band4_freq=5000)
+        # newer version: deviation in percents, filters at the end
+        values[4:15] = [40, 40, 0, 0, 0, 0, 1, 2, -25, 4, 50]
+        values += [1] * 7 + [20000, 20, 20000, 20, 0]
+        (delay,), warnings = self.convert("St-Delay", self.logic(*values))
+        self.assertEqual(warnings, [])
+        params = self.params(delay)
+        self.check(params, sync_l=0, rate_l=1, sync_r=3, rate_sync_r=4)
+        self.assertNotIn("inputeq_band1_mode", params)
+
+    def test_tape_delay(self):
+        values = [100, 340, 2.9, 34, 10000, 20, 1, 4, 50, 40, 1.5, 36] + [0] * 10
+        (delay,), warnings = self.convert("Tape Delay", self.logic(*values))
+        self.assertEqual(warnings, [])
+        params = self.params(delay)
+        self.check(params, sync_l=1, rate_sync_r=4, feedback=0.34, mix=1, out_gain=0)
+        self.check(params, decayeq_band4_freq=10000, mod_rate=1.5, mod_depth=0.36)
+
+    def test_modulation(self):
+        (chorus,), _ = self.convert("Chorus", self.logic(50, 20, 1))
+        for value, wanted in zip(
+            chorus.sliders, [20, -120, -6.02, -120, -6.02, 500, 2], strict=True
+        ):
+            self.assertAlmostEqual(value, wanted, 2)
+        (tremolo,), _ = self.convert("Tremolo", self.logic(50, 3, 0, 0, 90))
+        self.assertAlmostEqual(tremolo.sliders[1], -6.02, 2)
+        self.assertEqual(tremolo.sliders[2], 0.5)
+
+    def test_scanner(self):
+        (vibrato,), _ = self.convert("ScanVib", self.logic(3, 0, 5, 0, 0))
+        self.assertEqual(vibrato.sliders[4:6], [-120, 100])
+        (chorus,), _ = self.convert("ScanVib", self.logic(6, 0, 5, 0, 0))
+        self.assertAlmostEqual(chorus.sliders[4], -6.02, 2)
+
+    def test_rotor(self):
+        (rotor,), _ = self.convert("Rotor", self.logic(0, 1, 0, 0, 5, 1, 0.6, 120))
+        self.assertEqual(rotor.ports["hornrpmfast"], 300)
+        lines = rpp.write_plugin(rotor)
+        self.assertEqual(lines.count(">"), sum(x[0] == "<" for x in lines))
+        self.assertTrue(any(x.startswith("P rt_speed 8 ") for x in lines))
+
+    def test_delay_designer(self):
+        # evenly spaced quarter notes at 90 bpm
+        values = [0, 50, 0, 0, -6] + [0] * 15
+        for i in range(1, 4):
+            tap = [666.7 * i, 0, 6 - 6 * i] + [0] * 11 + [8000 / i] + [0] * 7
+            values += tap
+        (delay,), _ = self.convert("DlyDesign", self.logic(*values))
+        params = self.params(delay)
+        self.check(params, sync_l=1, rate_sync_l=4, feedback=0.501, out_gain=-6)
+        self.check(params, decayeq_band4_freq=4000)
+        values[20 + 22] = 900
+        delays, warnings = self.convert("DlyDesign", self.logic(*values))
+        self.assertEqual(delays, [])
+        self.assertIn("not evenly spaced", warnings[0])
+
+    def test_modulation_delay(self):
+        values = [44, 19, 1, 0, 0.33, 58, -93, 40]
+        (delay,), _ = self.convert("ModDel", self.logic(*values))
+        params = self.params(delay)
+        self.check(params, sync_l=0, rate_l=0.005, feedback=0.44, mod_depth=0.58)
+
+    def waves(self, *values: float) -> bytes:
+        text = " ".join(map(str, values))
+        data = bytes(12) + b"XXXXsetA" + f"""<PresetData Setup="SETUP_A">
+            <Parameters Type="RealWorld">{text}</Parameters>""".encode()
+        return plistlib.dumps({"WavesData": data})
+
+    def test_waves_eq(self):
+        left = [1, 4, 0, 77, 7, 1, 0, 14.7, 1456, 1.7, 1, 2, 12.7, 10300, 7]
+        left += [1, 2, -2.7, 8787, 7] + [0, 0, 5, 1000, 7] * 6
+        data = self.waves(*left, *left, -7.5, -7.5)
+        (multi_q, shelf), warnings = self.convert("Q6 (s)", data)
+        self.assertEqual(warnings, [])
+        params = self.params(multi_q)
+        self.check(params, master_gain=-7.5, band1_enabled=1, band1_freq=77)
+        self.check(params, band3_gain=14.7, band3_q=1.7, band7_shape=0, band7_gain=12.7)
+        self.assertNotIn("band4_freq", params)  # disabled
+        kind, _, freq, *_ = struct.unpack_from("<2I3dB", shelf.state, 8)
+        self.assertEqual((kind, freq), (cockos.HIGH_SHELF, 8787))
+        left = [1, 0, 2.2, 59, 0.59] + [0] * 20 + [1, 1, 7.4, 4932, 0.71]
+        data = self.waves(*left, *left, -0.6, -0.6)
+        (multi_q,), _ = self.convert("REQ 4 (m)", data)
+        params = self.params(multi_q)
+        self.check(params, band3_freq=59, band7_freq=4932, master_gain=-0.6)
+
+    def test_fat_eq(self):
+        values = [1, 1, 80, 3, 0, 1, 0, 300, 0.74, 3, 1, 550, 10, -16]
+        values += [1, 0, 3900, 0.74, 6, 1, 0, 20000, 10, -14, -3.5]
+        (multi_q, narrow), _ = self.convert("Fat EQ", self.logic(*values))
+        params = self.params(multi_q)
+        self.check(params, eq_type=2, british_hpf_freq=80, british_hpf_enabled=1)
+        self.check(params, british_lm_freq=300, british_lm_q=0.74, british_lm_gain=3)
+        self.check(params, british_hm_freq=3900, british_hf_freq=16000)
+        self.check(params, british_hf_gain=-14, british_output_gain=-3.5)
+        self.assertNotIn("british_lf_gain", params)
+        kind, _, freq, *_ = struct.unpack_from("<2I3dB", narrow.state, 8)
+        self.assertEqual((kind, freq), (cockos.BELL, 550))
+
+    def test_strip_pro(self):
+        values = dict.fromkeys(range(47), 0.0) | {12: 1, 13: 50, 43: 1}
+        values |= {22: 3, 23: 60, 26: 1, 28: 2, 29: 500, 30: 1, 31: 0}
+        data = bytes(8) + struct.pack(">I", len(values))
+        data += b"".join(struct.pack(">If", *item) for item in values.items())
+        (multi_q,), warnings = self.convert("Strip Pro", plistlib.dumps({"data": data}))
+        self.assertEqual(len(warnings), 1)
+        params = self.params(multi_q)
+        self.check(params, british_hpf_freq=50, british_lf_gain=3)
+        self.assertNotIn("british_lm_gain", params)  # disabled
+
+    def test_pultec(self):
+        knobs = [0.3, 0.1, 2 / 3, 0.5, 0.4, 1 / 3, 0, 0.5, 1, 1]
+        knobs += [0.25, 0.5, 0.1, 0, 0, 0, 1]
+        bank = bytes(20 + 108 + 32) + struct.pack("<17f", *knobs)
+        plist = {"data": bank, "program_num": 1, "subtype": int.from_bytes(b"B3AU")}
+        (pultec, mids), _ = self.convert("UAD Pultec", plistlib.dumps(plist))
+        params = json.loads(pultec.state[8:-8])["params"]
+        self.assertEqual(params["lofreq"], {"string": "60"})
+        self.assertEqual(params["hifreq"], {"string": "5k"})
+        self.assertEqual(params["loboost"], {"f32": 3})
+        self.assertEqual(params["hiboost"], {"f32": 4})
+        count, kind, _, freq = struct.unpack_from("<3Id", mids.state, 4)
+        self.assertEqual((count, kind, freq), (1, cockos.BELL, 300))
 
 
 class RppTest(unittest.TestCase):

@@ -78,6 +78,9 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
 - The [Six Sines](https://github.com/baconpaul/six-sines) FM synthesizer, which replaces
   FM7, is downloaded to `~/.vst3` in the same way.
 
+- The [QDelay](https://github.com/tiagolr/qdelay) delay, which replaces the ones of Logic,
+  is downloaded to `~/.vst3` in the same way.
+
 - [setBfree](https://github.com/pantherb/setBfree), an emulation of the Hammond
   B3, is installed from the Fedora repositories with `sudo dnf`.
 
@@ -108,12 +111,25 @@ AIFF files are played at the tempo of the song, without changing their pitch.
 GoldVerb, PlatinumVerb and Space Designer are replaced with
 [septima](https://github.com/chmaha/septima). For Space Designer, the name of the
 impulse response gives the type of space and its decay. The level of these reverbs
-is an estimate. Gates, delays and personal impulse responses are reported and not
-converted.
+is an estimate. Gates and personal impulse responses are reported and not converted.
 
-Channel EQ becomes ReaEQ and Limiter becomes ReaLimit. ReaEQ has no cuts of 6 or 18
-dB per octave, the closest slope is used and reported. ReaLimit keeps its default
-release.
+Stereo Delay and Tape Delay become QDelay, which follows the tempo when the delay is a
+straight, dotted or triplet note. It has a single feedback for both sides, and none from
+one side to the other. Chorus, Ensemble, Flanger, Phaser and Tremolo become the JSFX of
+REAPER, the depth of their modulation is a guess. Scanner Vibrato too, with a very short
+delay that moves. Modulation Delay becomes QDelay, and Delay Designer too when its taps are
+evenly spaced: they are replaced by a feedback. Rotor Cabinet becomes the rotary speaker of
+setBfree.
+
+Fat EQ and the equalizer of URS Strip Pro become the British mode of Multi-Q. The bands
+that it does not have, such as very narrow ones, go to a ReaEQ after it. The compressor
+of Strip Pro is not converted. UAD Pultec becomes PultEQFx, followed by a ReaEQ for the
+mids of the Pro version. The Q and REQ equalizers of Waves become the digital mode of
+Multi-Q.
+
+Channel EQ and Linear Phase EQ become ReaEQ and Limiter becomes ReaLimit. ReaEQ has no
+cuts of 6 or 18 dB per octave, the closest slope is used and reported. ReaLimit keeps its
+default release.
 
 Gain is a ReaEQ without bands. Distortion becomes the JSFX of REAPER with the same name,
 its curve is a guess. SubBass becomes "Sub bass", in `config/effects`. The wah of Guitar
@@ -273,14 +289,14 @@ glide, unison, random selection, conditional groups and the modulation matrix
 - [dusk-audio-plugins](https://github.com/dusk-audio/dusk-audio-plugins):
   Multi-Comp, a compressor that replaces most of the ones of Logic, Waves and
   UAD, and also 4K EQ 2, DuskVerb 2, Multi-Comp 2 (not used by the converted
-  songs), Multi-Q, Spectrum Analyzer, Sunset Circuits (a synthesizer), Tape Echo
+  songs), Multi-Q, which replaces Fat EQ, Spectrum Analyzer, Sunset Circuits (a synthesizer), Tape Echo
   2 and TapeMachine 2
 - [unfairboy-067](https://github.com/mfabbrj/unfairboy-067), a vari-mu
   compressor, replaces MJUC jr. and the UAD Fairchild
 - [apurrr2500](https://github.com/SpeakingColors/Apurrr2500), a bus compressor
   modeled after the API 2500
 - [pulteqfx](https://github.com/BurningTreeC/pulteqfx), an equalizer modeled
-  after the Pultec ones
+  after the Pultec ones, replaces UAD Pultec
 - [tonewerk](https://github.com/Michi71/ToneWerk), Rhodes, Wurlitzer, Clavinet
   and piano instruments, replaces EVP88, EVD6 and Clav
 - [surge-xt](https://github.com/surge-synthesizer/surge), a synthesizer,

@@ -25,10 +25,15 @@ def state(tag: str, params: dict[str, float]) -> bytes:
     """
     The plugins use the default value of missing parameters.
     """
-    xml = f'<?xml version="1.0" encoding="UTF-8"?> <{tag}>'
-    xml += "".join(f'<PARAM id="{k}" value="{v:g}"/>' for k, v in params.items())
-    data = f"{xml}</{tag}>".encode() + b"\0"
-    # see AudioProcessor::copyXmlToBinary() in JUCE
+    xml = "".join(f'<PARAM id="{k}" value="{v:g}"/>' for k, v in params.items())
+    return juce_state(f"<{tag}>{xml}</{tag}>")
+
+
+def juce_state(xml: str) -> bytes:
+    """
+    See AudioProcessor::copyXmlToBinary() in JUCE.
+    """
+    data = f'<?xml version="1.0" encoding="UTF-8"?> {xml}'.encode() + b"\0"
     return struct.pack("<2I", 0x21324356, len(data) - 1) + data
 
 

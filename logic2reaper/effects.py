@@ -8,9 +8,12 @@ from . import (
     amps,
     cockos,
     compressors,
+    delays,
+    equalizers,
     es2,
     fm7,
     guitarrig,
+    modulation,
     organs,
     pianos,
     septima,
@@ -28,6 +31,8 @@ def subbass(plugin: Plugin) -> Effect:
 
 
 AMPLIFIERS = "GtrAmpPro", "Guitar Amp"
+# followed by the number of bands or channels
+WAVES_EQS = "Q1", "Q2", "Q3", "Q4", "Q6", "Q8", "Q10", "REQ"
 
 
 def convert(
@@ -35,14 +40,45 @@ def convert(
     track: str,
     warnings: list[str],
     files: dict[str, list[str]],
+    tempo: float,
 ) -> list[Effect]:
     match plugin.name:
         case "GoldVerb" | "PtVerb" | "Pt-Verb":
             return [septima.algorithmic(plugin)]
         case "SpaceDsn" | "Space Dsn" | "Space D":
             return [septima.convolution(plugin, warnings, files)]
-        case "ChanEQ" | "Channel EQ":
+        case "ChanEQ" | "Channel EQ" | "LinPhaseE" | "LinPhaseEQ":
             return [cockos.equalizer(plugin, warnings)]
+        case "Fat EQ":
+            return equalizers.fat(plugin)
+        case "Strip Pro":
+            return equalizers.strip(plugin, warnings)
+        case "UAD Pultec":
+            return equalizers.pultec(plugin, warnings)
+        case name if name.split()[0] in WAVES_EQS:
+            return equalizers.waves_eq(plugin, warnings)
+        case "St-Delay":
+            return [delays.stereo(plugin, tempo, warnings)]
+        case "Tape Delay" | "TpDelay":
+            return [delays.tape(plugin, tempo, warnings)]
+        case "DlyDesign":
+            return [delays.designer(plugin, tempo, warnings)]
+        case "ModDel":
+            return [delays.modulation(plugin, warnings)]
+        case "Chorus":
+            return [modulation.chorus(plugin)]
+        case "Ensemble":
+            return [modulation.ensemble(plugin, warnings)]
+        case "Flanger":
+            return [modulation.flanger(plugin)]
+        case "Phaser":
+            return [modulation.phaser(plugin, warnings)]
+        case "Tremolo":
+            return [modulation.tremolo(plugin, tempo, warnings)]
+        case "ScanVib":
+            return [modulation.scanner(plugin)]
+        case "Rotor":
+            return [modulation.rotor(plugin, warnings)]
         case "Gain" if plugin.vendor == "EMAG":
             return [cockos.gain(plugin, warnings)]
         case "Dist":
@@ -114,7 +150,9 @@ def convert_song(song: Song, files: dict[str, list[str]] = {}):
         for plugin in track.plugins:
             warnings: list[str] = []
             try:
-                effects = convert(plugin, track.name, warnings, files)
+                effects = convert(
+                    plugin, track.name, warnings, files, song.tempos[0][1]
+                )
             except (ValueError, IndexError, struct.error) as e:
                 warnings.append(f"{plugin.name} not converted, {e}")
             else:

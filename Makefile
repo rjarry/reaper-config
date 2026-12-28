@@ -9,6 +9,7 @@ AMP = $(HOME)/.vst3/TONE3000.vst3
 AMP_PRESETS = $(HOME)/.config/TONE3000/Presets/Factory
 # make does not support spaces in file names
 FM = $(HOME)/.vst3/Six-Sines.vst3
+DELAY = $(HOME)/.vst3/QDelay.vst3
 SFZ = $(HOME)/.local/share/sfz
 SFIZZ = $(HOME)/.config/SFZTools/sfizz/settings.xml
 PIANO = $(SFZ)/AccurateSalamander
@@ -26,6 +27,8 @@ $(AMP): url = https://github.com/tone-3000/tone3000-plugin/releases/download/v0.
 $(AMP): sha256 = a498c699f5ad49574c9edd3654f91543d3735cdee40ffb05b201b00abb0adfae
 $(FM): url = https://github.com/baconpaul/six-sines/releases/download/v1.2.1/six-sines-Linux-2026-07-20-18ecb36.zip
 $(FM): sha256 = 9b5353eebfec3e462c80ed8c0f53c965e6262bb38537518159cce71de7eace41
+$(DELAY): url = https://github.com/tiagolr/qdelay/releases/download/v1.2.3/qdelay-linux-v1.2.3.zip
+$(DELAY): sha256 = c79035db01c072ac338bc5be54cc456588b47307722f3c0667995815c266794b
 # official mirror, linked from https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/
 $(PIANO): url = https://archive.org/download/httpswww.ir.isas.jaxa.jpcyamauchaccuratesalamander/AccurateSalamanderGrandPianoV6.3a_48khz24bit_flac.zip
 $(PIANO): sha256 = 06cce9a0056e4deb48f1b2af64b5104717090340c40dde75c7257c42aedceb00
@@ -45,7 +48,7 @@ check-closed:
 
 # The key map, the scripts and the effects are symlinks: changes made in REAPER end up here.
 .PHONY: install
-install: check-closed $(SWS) $(JS) $(AMP) $(FM) $(ORGAN) $(SFIZZ)
+install: check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN) $(SFIZZ)
 	mkdir -p $(HOME)/.local/share/reaper/backups
 	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" \
 		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
@@ -87,6 +90,14 @@ $(FM): | check-closed
 	mv $@.tmp/six-sines_assets/Six\ Sines.vst3 $@.tmp/new
 	mv $@.tmp/new/Contents/x86_64-linux/Six\ Sines.so $@.tmp/new/Contents/x86_64-linux/Six-Sines.so
 	mv $@.tmp/new $@
+	rm -r $@.tmp $@.zip
+
+$(DELAY): | check-closed
+	mkdir -p $(@D)
+	curl -fL -o $@.zip $(url)
+	echo "$(sha256)  $@.zip" | sha256sum -c
+	unzip -qo $@.zip 'qdelay-linux/VST3/*' -d $@.tmp
+	mv $@.tmp/qdelay-linux/VST3/QDelay.vst3 $@
 	rm -r $@.tmp $@.zip
 
 $(ORGAN): | check-closed

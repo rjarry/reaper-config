@@ -103,6 +103,11 @@ def write_plugin(effect: Effect) -> list[str]:
         values = [f"{v:.6g}" for v in effect.sliders]
         values += ["-"] * (64 - len(values))
         return [f'<JS {effect.file} ""', " ".join(values), ">"]
+    if effect.ports:
+        values = " ".join(f"{k} {v:g}" for k, v in effect.ports.items())
+        # the first input also receives the right channel of the track
+        pin = ["<IN_PINS", "PIN 0 0 1", ">"]
+        return [f'<LV2 "{effect.name}" {effect.file} ""', *pin, f"P {values}", ">"]
     if effect.name.startswith("LV2"):
         text = effect.state.decode().replace("\n", "\nn|")
         lines = [f'<LV2 "{effect.name}" {effect.file} ""', "<STATE"]
