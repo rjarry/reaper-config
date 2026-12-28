@@ -329,11 +329,19 @@ class Importer:
             if track is song.master:
                 continue
             ordinal, strip = self.strips[number]
-            routes = [
-                (bus - self.count(MONO_OUTPUT), gain)
-                for bus, gain in self.sends.get(ordinal, [])
-                if gain
-            ]
+            routes = []
+            for bus, gain in self.sends.get(ordinal, []):
+                bus -= self.count(MONO_OUTPUT)
+                if not gain:
+                    continue
+                receivers = self.receivers(bus)
+                if not receivers or any(
+                    r in names or self.plugins.get(self.strips[r][0]) for r in receivers
+                ):
+                    routes.append((bus, gain))
+                else:
+                    # Logic does not play it, it would only double the track
+                    self.warnings.append(f"{track.name}: send to unused bus {bus + 1}")
             output = u16(strip, 0x5C)
             if self.count(OUTPUT) <= output < NO_OUTPUT:
                 routes.append((output - self.count(OUTPUT), 1.0))

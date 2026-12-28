@@ -206,6 +206,9 @@ def legacy_project(order: str) -> bytes:
     )
     obj[0x74:0x7A] = b" piano"
     obj[0x2A3] = 1
+    bus = bytearray(obj)
+    bus[0x74:0x7A] = b" Bus 1"
+    struct.pack_into(order + "H", bus, 0x29E, 4)
     strip = struct_(
         168,
         _00=("I", 168),
@@ -225,7 +228,7 @@ def legacy_project(order: str) -> bytes:
             legacy.METER: {0: seq(b"meter", [meter])},
             legacy.TEMPO: {0: seq(b"tempo", [tempo])},
             legacy.MIXERS: {9: driver + strip + buses(order)},
-            legacy.OBJECTS: {22: obj},
+            legacy.OBJECTS: {22: obj, 23: bus},
             legacy.SEQUENCES: {
                 1: seq(b"song", [placement], bytes(row)),
                 5: seq(b"riff", [note], length=960, color=24),
@@ -277,6 +280,9 @@ def lso_project(order: str) -> bytes:
     obj[0x65:0x6A] = b"piano"
     struct.pack_into(order + "H", obj, 0x8E, 1)
     obj[0x93] = 9
+    bus = bytearray(obj)
+    bus[0x65:0x6A] = b"Bus 1"
+    struct.pack_into(order + "H", bus, 0x8E, 4)
     strip = bytearray(168)
     struct.pack_into(order + "I4H", strip, 0, 168, 0x43, 0, 0, 0x1235)
     strip[0x55] = 45  # without precise volume
@@ -298,7 +304,7 @@ def lso_project(order: str) -> bytes:
             6: {2: bytes(0x12) + b"Fin d\x8ebut\0"},
             legacy.AUDIO_FILES: {0: bytes(audio)},
             legacy.MIXERS: {17: driver + strip + buses(order)},
-            legacy.OBJECTS: {22: bytes(obj)},
+            legacy.OBJECTS: {22: bytes(obj), 23: bytes(bus)},
             legacy.MARKERS: {1: seq(b"markers", *marker)},
             legacy.SEQUENCES: {
                 1: seq(b"song", *placement, rows=row),
@@ -338,6 +344,13 @@ class LegacyTest(unittest.TestCase):
             with self.subTest(order=order):
                 song = self.check(lso.Lso(lso_project(order)).translate())
                 self.assertEqual(song.markers, [(960, "Fin d\u00e9but")])
+
+    def test_unused_bus(self):
+        records = lso.Lso(lso_project("<")).translate()
+        records = [r for r in records if r.tag != "Envi" or b"Bus 1" not in r.payload]
+        song = logicx.Importer("a.logic", records).convert()
+        self.assertEqual([(t.name, t.sends) for t in song.tracks], [("piano", [])])
+        self.assertEqual(song.warnings, ["piano: send to unused bus 1"])
 
     def test_shared_channel(self):
         importer = logicx.Importer("a.logic", [])
