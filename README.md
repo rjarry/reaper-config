@@ -188,7 +188,7 @@ another sound, save a preset in the plugin with one of these names:
   "kirk" in the name of the track or of the Logic preset
 - `rhythm`: "Mesa Pitch Shift", with its pitch shift disabled, for the other
   high gain amplifiers
-- `clean`: "Matchless Crunch", for the rest
+- `clean`: "Matchless Crunch", for the rest and for "Angus On SG"
 - `overdrive`: "Marshall Bluesbreaker", for Overdrive and Distortion
 - `fuzz`: "Stereo Fuzz", for Fuzz-Wah, whose wah is ignored
 
@@ -198,12 +198,12 @@ into the project, which works without the presets. `~/.config/TONE3000/Presets`
 is not in this repository, as most captures cannot be redistributed: make a
 backup of it.
 
-The electric pianos (EVP88, E-Piano) and the clavinet (EVD6, Clav) become
-ToneWerk. The model, volume, equalizer, drive, release, tremolo, chorus and
-phaser of EVP88 are converted. The clavinet is lowered by one octave, like in
-Logic. Its wah, modulation and pickups are not converted, nor is the drive of
-Clav, which songs play through an amplifier. ToneWerk needs a few seconds after
-the song is open before it makes any sound.
+The electric pianos (EVP88, E-Piano) and the clavinet (EVD6) become ToneWerk.
+The model, volume, equalizer, drive, release, tremolo, chorus and phaser of
+EVP88 are converted. The clavinet is lowered by one octave, like in Logic. Its
+wah, modulation and pickups are not converted. ToneWerk needs a few seconds
+after the song is open before it makes any sound. The clavinets that imitate a
+guitar become a sampled one, see below.
 
 The ES1 and EFM1 synthesizers become Surge XT. Logic does not document the units
 of their filter, drive, FM and modulations: these are estimates, check them by
@@ -274,10 +274,14 @@ Other samplers also need `-s`. They play instruments of the library, chosen in
 - Trilogy: a bass with a similar name
 - Percussion: `Pop Kit`, with a layout that is a guess
 - The Grand: Salamander
-- Sculpture: mallets, harp and clean guitar
+- Sculpture: mallets, harp and raw guitar, also for its default sound
+- Clav, and EVD6 when "guitar" is in the name of the track or of the preset:
+  raw guitar, one octave below the notes
 
-The lost lead guitar of Logic is ToneWerk through TONE3000, unless the song
-already has an amplifier after it.
+The samples of the raw guitar have no effect. When the song has no amplifier
+after it, TONE3000 is added with the `clean` preset, or `lead` for the lost lead
+guitar of Logic. The notes that this guitar does not have are moved by whole
+octaves.
 
 The instruments are added to the library, which is shared by all songs. A song
 has its own settings for each instrument: when they change the result, another
@@ -309,7 +313,7 @@ replace the instruments of the Logic library. These are downloaded to
   (CC-BY), a grand piano
 - [Sonatina Symphonic Orchestra](https://github.com/peastman/sso) (CC Sampling
   Plus 1.0), for strings, brass, flute and choir
-- [FreePats clean electric guitar](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html)
+- [FreePats direct electric guitar](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html)
   (CC0)
 
 The projects refer to the instruments with paths relative to the folder set in
@@ -355,8 +359,7 @@ matrix (including vibrato with the modulation wheel) are not converted.
 - [pulteqfx](https://github.com/BurningTreeC/pulteqfx), an equalizer modeled
   after the Pultec ones, replaces UAD Pultec
 - [tonewerk](https://github.com/Michi71/ToneWerk), Rhodes, Wurlitzer, Clavinet
-  and piano instruments, replaces EVP88, E-Piano, EVD6 and
-  Clav
+  and piano instruments, replaces EVP88, E-Piano and EVD6
 - [surge-xt](https://github.com/surge-synthesizer/surge), a synthesizer,
   replaces ES1, ES2, EFM1, ES P, ES E, Pro-53 and some sounds of Sculpture
 

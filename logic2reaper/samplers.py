@@ -15,16 +15,17 @@ EXS24 = "EXS24", "EXSP24", "Woodwind", "Drum Kits"
 
 DRUMS = "DrumKIT Diabeteman.exs"
 ELECTRONIC = "EXS 808.exs"
-CLEAN_GUITAR = "guitars/freepats_clean_guitar"
+CLEAN_GUITAR = "guitars/freepats_direct_guitar"
+GUITAR_RANGE = 36, 86  # its lowest and highest notes
 
-# presets of Sculpture
+# presets of Sculpture, the default one is a string that my songs use for guitars
 SCULPTURE = (
     ("marimba", "Marimba.exs"),
     ("vibraphone", "Vibraphone.exs"),
     ("xylophone", "Xylophone.exs"),
     ("glockenspiel", "Glockenspiel.exs"),
     ("harp", "strings/sonatina_harp"),
-    ("stratocaster|telecaster|clean lead", CLEAN_GUITAR),
+    (r"stratocaster|telecaster|clean lead|^(#default\.pst)?$", CLEAN_GUITAR),
 )
 
 # Names of the samples of Trilogy, the first match is used, and semitones to add: the
@@ -84,9 +85,19 @@ def superior(note: int) -> int:
     return next(drum for last, drum in SUPERIOR if note <= last)
 
 
+def guitar(note: int) -> int:
+    """
+    Move the notes that the clean guitar does not have by whole octaves.
+    """
+    low, high = GUITAR_RANGE
+    if note < low:
+        return note + 12 * math.ceil((low - note) / 12)
+    return note - 12 * math.ceil(max(0, note - high) / 12)
+
+
 def is_lead_guitar(plugin: Plugin) -> bool:
     """
-    This instrument is lost, it is played by ToneWerk and an amplifier.
+    This instrument is lost, it is played by the clean guitar and an amplifier.
     """
     if plugin.name not in EXS24:
         return False
@@ -102,10 +113,19 @@ def choose(plugin: Plugin, track: str) -> tuple[str, dict[int, int], dict[int, i
     params: dict[int, int] = {}
     notes: dict[int, int] = {}
     name = ""
+    octave = 0
     match plugin.name:
         case sampler if sampler in EXS24:
-            if not is_lead_guitar(plugin):
+            if is_lead_guitar(plugin):
+                name = CLEAN_GUITAR
+            else:
                 name, params = exs.plugin_settings(plugin.data)
+        # my songs only use Clav for guitars, through an amplifier
+        case "Clav" | "EVD6":
+            sound = f"{track} {plugin.preset}"
+            if plugin.name == "Clav" or re.search("guitar", sound, re.IGNORECASE):
+                name = CLEAN_GUITAR
+                octave = 12  # they sound one octave below the notes
         case "TheGrand":
             name = "pianos/salamander"
         case "Drummer":
@@ -133,4 +153,6 @@ def choose(plugin: Plugin, track: str) -> tuple[str, dict[int, int], dict[int, i
                 if re.search(word, plugin.preset.lower()):
                     name = instrument
                     break
+    if name == CLEAN_GUITAR:
+        notes = {n: guitar(n - octave) for n in range(128)}
     return name, params, notes

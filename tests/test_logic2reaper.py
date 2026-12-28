@@ -625,7 +625,8 @@ class AmpsTest(unittest.TestCase):
             ("bass", "BASS", "", 7),
             ("lead", "Audio 1", "Solo vai.pst", 2),
             ("lead", "Lead Guitar 2", "Hotrodded DSL 100 W.pst", 11),
-            ("rhythm", "guitare", "Angus On SG.pst", 11),
+            ("clean", "guitare", "Angus On SG.pst", 11),
+            ("rhythm", "guitare", "US Stack (Fat).pst", 11),
             ("clean", "Guitare", "Jazzy Twin.pst", 7),
         ):
             plugin = Plugin(0, "GtrAmpPro", preset, "EMAG")
@@ -668,16 +669,6 @@ class InstrumentsTest(unittest.TestCase):
         expected = {"instrument": 8, "fx_drive": 25, "fx_treble": -2}
         expected |= {"comp_on": 1, "comp_amount": 50}
         self.assertLessEqual(expected.items(), params.items())
-
-    def test_clav(self):
-        values = [0.0] * 67
-        values[9], values[49], values[50] = -3.5, 2, 20
-        params, warnings = self.convert("Clav", b"EMAGPPST", *values)
-        params = {p.attrib["id"]: float(p.attrib["value"]) for p in params}
-        expected = {"instrument": 8, "voicing_decay": -35, "comp_amount": 50}
-        expected |= {"fx_drive": 0, "fx_treble": 0}
-        self.assertLessEqual(expected.items(), params.items())
-        self.assertEqual(len(warnings), 2)
 
     def test_es1(self):
         # Sub Boom, with a pitch envelope, and vibrato from the modulation wheel
@@ -1223,6 +1214,10 @@ class SamplersTest(unittest.TestCase):
         for name, preset, track, expected, note in (
             ("Sculpture", "Marimba.pst", "", "Marimba.exs", 60),
             ("Sculpture", "Dark Night Pad.pst", "", "", 60),
+            ("Sculpture", "#default.pst", "", samplers.CLEAN_GUITAR, 60),
+            ("Clav", "", "", samplers.CLEAN_GUITAR, 48),
+            ("EVD6", "Guitar2.pst", "", samplers.CLEAN_GUITAR, 48),
+            ("EVD6", "", "clav", "", 60),
             ("Ultrabeat", "Analog Snare Bank.pst", "", "EXS 808.exs", 38),
             ("Battery", "", "kick adds", samplers.DRUMS, 60),
             ("TheGrand", "", "", "pianos/salamander", 60),
@@ -1236,13 +1231,19 @@ class SamplersTest(unittest.TestCase):
             [samplers.superior(n) for n in (24, 36, 61, 67)], [38, 36, 42, 46]
         )
 
+    def test_guitar(self):
+        self.assertEqual(
+            [samplers.guitar(n) for n in (23, 24, 35, 36, 86, 87, 99)],
+            [47, 36, 47, 36, 86, 75, 75],
+        )
+
     def test_lower(self):
         notes = [Note(0, 1, 0, pitch, 100) for pitch in (90, 109)]
         self.assertEqual(samplers.lower("Glockenspiel.exs", notes), 0)
         self.assertEqual(samplers.lower("Xylophone.exs", notes), 2)
         self.assertEqual([note.pitch for note in notes], [66, 85])
 
-    def test_lead_guitar(self):
+    def test_guitar_amplifier(self):
         """
         The amplifier is added when neither the track nor its bus has one.
         """
@@ -1251,7 +1252,9 @@ class SamplersTest(unittest.TestCase):
         song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[bus])
         for sends in [], [(bus, 1.0)]:
             plugin = Plugin(0, "EXSP24", "", "", data)
-            song.tracks.append(Track("t", plugins=[plugin], sends=sends))
+            track = Track("t", plugins=[plugin], sends=sends)
+            track.sfz = f"{samplers.CLEAN_GUITAR}/x.sfz"
+            song.tracks.append(track)
         with mock.patch.object(
             amps,
             "load",
@@ -1259,7 +1262,7 @@ class SamplersTest(unittest.TestCase):
         ):
             effects.convert_song(song)
         names = [[e.name.split()[1] for e in t.effects] for t in song.tracks]
-        self.assertEqual(names, [["TONE3000"], ["ToneWerk", "TONE3000"], ["ToneWerk"]])
+        self.assertEqual(names, [["TONE3000"], ["TONE3000"], []])
 
 
 class RppTest(unittest.TestCase):

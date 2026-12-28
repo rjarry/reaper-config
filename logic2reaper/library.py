@@ -139,11 +139,13 @@ def flatten(source: Path, root: Path) -> str:
     )
 
 
-def collect(source: Path, target: Path):
+def collect(source: Path, target: Path, settings: str = ""):
     """
     Copy an instrument of a free library with its samples and its license.
     """
     text = flatten(source, source.parent)
+    if settings:
+        text = text.replace("<global>", f"<global>\n {settings}", 1)
     pattern = re.compile(r"(?<=\bsample=)\S.*?(?=\s+\w+=|\s*//|\s*$)", re.MULTILINE)
 
     def find(m: re.Match) -> Path:

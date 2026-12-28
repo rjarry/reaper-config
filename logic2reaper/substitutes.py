@@ -25,7 +25,7 @@ COLLECTED = {
     "brass/sonatina_trumpet": f"{BRASS}/Trumpet Solo Sustain (looped).sfz",
     "brass/sonatina_trumpets": f"{BRASS}/Trumpets Sustain (looped).sfz",
     "choirs/sonatina_choir": f"{SSO}/Chorus - Notation/Mixed Chorus.sfz",
-    "guitars/freepats_clean_guitar": "FreePatsCleanGuitar/EGuitarFSBS-clean bridge 20260807.sfz",
+    "guitars/freepats_direct_guitar": "FreePatsDirectGuitar/EGuitarFSBS-direct bridge 20220911.sfz",
     "percussion/sonatina_percussion": f"{SSO}/Percussion/All Unpitched Percussion.sfz",
     "pianos/salamander": "AccurateSalamander/sfz_daw/Accurate-SalamanderGrandPiano_flat.Recommended.sfz",
     "strings/sonatina_bass": f"{STRINGS}/Bass Solo Sustain.sfz",
@@ -36,6 +36,10 @@ COLLECTED = {
     "strings/sonatina_violin_pizzicato": f"{STRINGS}/Violin Solo 1 Pizzicato.sfz",
     "woodwinds/sonatina_flute": f"{SSO}/Woodwinds - Notation/Flute Solo 1 Sustain (looped).sfz",
 }
+
+# Global settings added to the files. This guitar is recorded much louder than a real one
+# and would saturate the amplifiers. Its two layers already follow the velocity.
+SETTINGS = {"guitars/freepats_direct_guitar": "volume=-25 amp_veltrack=50"}
 
 _REPLACED = {
     "brass/sonatina_brass": ("brass section",),
@@ -55,7 +59,7 @@ _REPLACED = {
         "digital choir",
         "mixed choir",
     ),
-    "guitars/freepats_clean_guitar": (
+    "guitars/freepats_direct_guitar": (
         "clean electric guitar",
         "clean electric guitar 1",
         "clean electric guitar 2",
@@ -114,16 +118,20 @@ _REPLACED = {
 SUBSTITUTES = {f"{name}.exs": new for new, names in _REPLACED.items() for name in names}
 
 
+def collect(name: str, target: Path):
+    library.collect(DOWNLOADS / COLLECTED[name], target, SETTINGS.get(name, ""))
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="substitutes", description="Add the free instruments to the library."
     )
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    for folder, source in COLLECTED.items():
+    for folder in COLLECTED:
         target = args.output / folder / f"{Path(folder).name}.sfz"
         if not target.exists():
-            library.collect(DOWNLOADS / source, target)
+            collect(folder, target)
 
 
 if __name__ == "__main__":

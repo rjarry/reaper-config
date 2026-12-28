@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from logic2reaper import exs, exs2sfz, library, rpp, sfz
+from logic2reaper import exs, exs2sfz, library, rpp, sfz, substitutes
 from logic2reaper.song import Plugin, Song, Track
 from logic2reaper.substitutes import COLLECTED
 
@@ -174,7 +174,7 @@ class Exs2SfzTest(unittest.TestCase):
             self.assertIn("samples/hat.wav", (out / path).read_text())
             self.assertEqual(warnings, ["replaced with FRETLESS 2.exs"])
 
-            with mock.patch.object(exs2sfz, "DOWNLOADS", tmp):
+            with mock.patch.object(substitutes, "DOWNLOADS", tmp):
                 args = "Steinway Piano.exs", {}, "s", out, files
                 with self.assertRaises(FileNotFoundError):
                     exs2sfz.convert_plugin(*args)
@@ -198,6 +198,16 @@ class Exs2SfzTest(unittest.TestCase):
                 self.assertCountEqual(
                     files, ["salamander.sfz", "readme.txt", "as1_v1.flac", "ame.flac"]
                 )
+
+    def test_settings(self):
+        with tempfile.TemporaryDirectory() as t:
+            source, target = Path(t, "a.sfz"), Path(t, "out/b.sfz")
+            source.write_text("<global>\n<region>\n<global>\n")
+            Path(t, "LICENSE").touch()
+            library.collect(source, target, "volume=-25")
+            self.assertEqual(
+                target.read_text(), "<global>\n volume=-25\n<region>\n<global>\n"
+            )
 
     def test_names(self):
         for path, category in {

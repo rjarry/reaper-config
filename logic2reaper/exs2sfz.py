@@ -10,9 +10,9 @@ from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import exs, library, samplers, sfz
+from . import exs, library, samplers, sfz, substitutes
 from .song import Song
-from .substitutes import COLLECTED, DOWNLOADS, SUBSTITUTES
+from .substitutes import COLLECTED, SUBSTITUTES
 
 # Instruments which sound the same in all songs, whatever their settings.
 SAME_IN_ALL_SONGS = {"drumkit diabeteman.exs"}
@@ -119,7 +119,7 @@ def convert_plugin(
     if name in COLLECTED:
         path = f"{name}/{Path(name).name}.sfz"
         if not (top / path).exists():
-            library.collect(DOWNLOADS / COLLECTED[name], top / path)
+            substitutes.collect(name, top / path)
         return path, warnings
     if name.lower() not in files:
         raise ValueError(f"{name} not found")

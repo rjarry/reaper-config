@@ -14,7 +14,7 @@ ORGAN = /usr/lib64/lv2/b_synth
 SFZ = $(HOME)/.local/share/sfz
 PIANO = $(SFZ)/AccurateSalamander
 SSO = $(SFZ)/SonatinaSymphonicOrchestra
-GUITAR = $(SFZ)/FreePatsCleanGuitar
+GUITAR = $(SFZ)/FreePatsDirectGuitar
 # Folders of the projects and of the SFZ instruments. They are saved in the settings of
 # REAPER and sfizz, and read from there when they are not given.
 SONGS ?= $(shell sed -n 's/^defsavepath=//p' $(wildcard $(REAPER_DIR)/reaper.ini) /dev/null)
@@ -35,8 +35,8 @@ $(PIANO): url = https://archive.org/download/httpswww.ir.isas.jaxa.jpcyamauchacc
 $(PIANO): sha256 = 06cce9a0056e4deb48f1b2af64b5104717090340c40dde75c7257c42aedceb00
 $(SSO): url = https://github.com/peastman/sso/archive/refs/tags/v4.0.zip
 $(SSO): sha256 = 5583e19482b0852ca735c6270a8a6106ad0eda29e9cff0292aec1355f8f69564
-$(GUITAR): url = https://github.com/freepats/electric-guitar-FSBS-clean/releases/download/2026-08-07/EGuitarFSBS-clean-SFZ+FLAC-20260807.7z
-$(GUITAR): sha256 = a929a3cbfc8289e325be56dab49f5fd560bbc3995c40b69f8f05caee380e8be3
+$(GUITAR): url = https://github.com/freepats/electric-guitar-FSBS-direct/releases/download/2022-09-11/EGuitarFSBS-direct-SFZ+FLAC-20220911.7z
+$(GUITAR): sha256 = 7ab2a4551bb8847342d6fd10cc56e0642fcaf43f3be8d665269c4dc9bfbbd599
 
 .PHONY: all
 all:

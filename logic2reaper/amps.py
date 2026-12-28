@@ -118,6 +118,8 @@ def tone(plugin: Plugin, track: str, model: int) -> str:
         "lead|solo|kirk", f"{track} {plugin.preset}", re.IGNORECASE
     ):
         return "lead"
+    if "Angus" in plugin.preset:
+        return "clean"  # an amplifier of the high gain model, with a low gain
     return "rhythm" if model in RHYTHM else "clean"
 
 

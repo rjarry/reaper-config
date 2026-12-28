@@ -132,10 +132,9 @@ def convert(
             return amps.convert(plugin, track, warnings)
         case "EVP88" | "E-Piano":
             return pianos.evp88(plugin, warnings)
-        case "EVD6":
+        # the other ones are guitars, replaced with samples
+        case "EVD6" if not samplers.choose(plugin, track)[0]:
             return pianos.evd6(plugin, warnings)
-        case "Clav":
-            return pianos.clav(plugin, warnings)
         case "ES1":
             return synths.es1(plugin, warnings)
         case "ES P":
@@ -146,9 +145,6 @@ def convert(
             return synths.pro_53(warnings)
         # the other ones are replaced with samples
         case "Sculpture" if not samplers.choose(plugin, track)[0]:
-            if plugin.preset in ("", "#default.pst"):
-                warnings.append("string of Sculpture replaced with a clavinet")
-                return [pianos.clavinet(decay=0, ratio=1)]
             return synths.sculpture(plugin, warnings)
         case "EFM1":
             return synths.efm1(plugin, warnings)
@@ -194,23 +190,20 @@ def drop_amplifiers(track: Track, warnings: list[str]):
         warnings.append(f"{extra.name} ignored, there is another amplifier")
 
 
-def lead_guitar(track: Track, plugin: Plugin, warnings: list[str]):
+def guitar(track: Track, warnings: list[str]):
     """
-    Its samples had the sound of an amplifier. Add one, except if the song has it.
+    Its samples are the raw signal of the pickup. Add an amplifier, except if the song
+    has one.
     """
-    warnings.append("lost lead guitar replaced with ToneWerk and TONE3000")
-    guitar = [pianos.clavinet(decay=0, ratio=1)]
     if not any(map(amplifiers, [track] + [bus for bus, _ in track.sends])):
-        guitar.append(amps.capture(plugin.name, "lead", 5, warnings))
-    for effect in guitar:
-        effect.source = plugin
-    track.effects[:0] = guitar
+        lead = any(map(samplers.is_lead_guitar, track.plugins))
+        tone, gain = ("lead", 5) if lead else ("clean", 0)
+        track.effects.insert(0, amps.capture("raw guitar", tone, gain, warnings))
 
 
 def lower_octave(notes: list[Note]):
     """
-    EVD6 and Clav sound one octave below the notes. It is audible in the bounces of two
-    songs that use the former.
+    EVD6 sounds one octave below the notes. It is audible in the bounces of two songs.
     """
     for note in notes:
         note.pitch = max(0, note.pitch - 12)
@@ -233,13 +226,12 @@ def convert_song(song: Song, files: dict[str, list[str]] | None = None):
                 track.effects += effects
                 if plugin.name == "EVB3":
                     upper_manual(song.notes(track), warnings)
-                elif plugin.name in ("EVD6", "Clav"):
+                elif plugin.name == "EVD6" and effects:
                     lower_octave(song.notes(track))
             song.warnings += [f"{track.name}: {w}" for w in warnings]
     for track in tracks:  # once the buses are converted
         warnings = []
-        for plugin in track.plugins:
-            if samplers.is_lead_guitar(plugin):
-                lead_guitar(track, plugin, warnings)
+        if track.sfz.startswith(samplers.CLEAN_GUITAR):
+            guitar(track, warnings)
         drop_amplifiers(track, warnings)
         song.warnings += [f"{track.name}: {w}" for w in warnings]
