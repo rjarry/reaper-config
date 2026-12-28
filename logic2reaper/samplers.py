@@ -29,9 +29,10 @@ SCULPTURE = (
 )
 
 # Names of the samples of Trilogy, the first match is used, and semitones to add: the
-# basses of my library sound one octave below the notes, the ones of Trilogy do not.
+# basses of my library sound one octave below the notes, the ones of Trilogy do not. The
+# Minimoog is an exception, heard in the bounce of a song.
 TRILOGY = (
-    ("Minimoog", "Mini Saw Lead.exs", 0),
+    ("Minimoog", "Mini Saw Lead.exs", -12),
     ("Fretless", "FRETLESS 2.exs", 12),
     ("Modern Funk", "FENDER JAZZSLAP1 2V.exs", 12),
     ("Modern Pick", "RICKENBACKER PICK.exs", 12),
@@ -146,7 +147,9 @@ def choose(plugin: Plugin, track: str) -> tuple[str, dict[int, int], dict[int, i
         case "Trilogy":
             for word, name, shift in TRILOGY:
                 if re.search(word.encode(), plugin.data):
-                    notes = {n: min(127, n + shift) for n in range(128)}
+                    notes = {n: min(127, max(0, n + shift)) for n in range(128)}
+                    if word == "Minimoog":  # its slides go over two octaves
+                        params = {exs.BEND_UP: 24, exs.BEND_DOWN: 24}
                     break
         case "Sculpture":
             for word, instrument in SCULPTURE:

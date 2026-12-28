@@ -14,6 +14,7 @@ from logic2reaper import (
     cockos,
     compressors,
     effects,
+    exs,
     fm7,
     guitarrig,
     legacy,
@@ -1240,6 +1241,9 @@ class SamplersTest(unittest.TestCase):
         plugin = Plugin(0, "Trilogy", "", "", b"..Hollow Fretless..")
         name, _, notes = samplers.choose(plugin, "")
         self.assertEqual((name, notes[30]), ("FRETLESS 2.exs", 42))
+        plugin = Plugin(0, "Trilogy", "", "", b"..Minimoog Sawtooth..")
+        _, params, notes = samplers.choose(plugin, "")
+        self.assertEqual((params[exs.BEND_UP], notes[60]), (24, 48))
         self.assertEqual(
             [samplers.superior(n) for n in (24, 36, 61, 67)], [38, 36, 42, 46]
         )
