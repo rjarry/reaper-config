@@ -3,6 +3,7 @@ REAPER project writer.
 """
 
 import base64
+import os
 import struct
 
 from . import cockos, sfizz
@@ -37,9 +38,8 @@ def midi_source(item: MidiItem, length: int) -> list[str]:
 
 
 def audio_source(item: AudioItem) -> list[str]:
-    kind = "WAVE"
-    if item.path.lower().endswith((".mp3", ".m4a")):
-        kind = "MP3" if item.path.lower().endswith(".mp3") else "VIDEO"
+    kinds = {".flac": "FLAC", ".mp3": "MP3", ".m4a": "VIDEO"}
+    kind = kinds.get(os.path.splitext(item.path)[1].lower(), "WAVE")
     lines = [f"<SOURCE {kind}", f"FILE {quote(item.path)}", ">"]
     if item.loop:
         section = ["<SOURCE SECTION", f"LENGTH {item.length * item.speed:.12f}"]

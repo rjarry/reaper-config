@@ -391,6 +391,12 @@ class LegacyTest(unittest.TestCase):
 
 
 class LogicxTest(unittest.TestCase):
+    def test_audio_types(self):
+        # REAPER plays nothing if the type does not match the file
+        for name, kind in ("a.flac", "FLAC"), ("a.MP3", "MP3"), ("a.aif", "WAVE"):
+            item = AudioItem(0, 0, 1.0, "", name)
+            self.assertEqual(rpp.audio_source(item)[0], f"<SOURCE {kind}")
+
     def test_import(self):
         with tempfile.TemporaryDirectory() as tmp:
             alt = Path(tmp, "a.logicx/Alternatives/000")
