@@ -172,7 +172,7 @@ class Exs2SfzTest(unittest.TestCase):
             )
             self.assertEqual(path, "bass/fretless_2/fretless_2.sfz")
             self.assertIn("samples/hat.wav", (out / path).read_text())
-            self.assertEqual(warnings, ["replaced by FRETLESS 2.exs"])
+            self.assertEqual(warnings, ["replaced with FRETLESS 2.exs"])
 
             with mock.patch.object(exs2sfz, "DOWNLOADS", tmp):
                 args = "Steinway Piano.exs", {}, "s", out, files

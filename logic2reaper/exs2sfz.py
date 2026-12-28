@@ -114,7 +114,7 @@ def convert_plugin(
     """
     warnings = []
     if substitute := SUBSTITUTES.get(name.lower()):
-        warnings.append(f"replaced by {Path(substitute).name}")
+        warnings.append(f"replaced with {Path(substitute).name}")
         name, params = substitute, {}
     if name in COLLECTED:
         path = f"{name}/{Path(name).name}.sfz"

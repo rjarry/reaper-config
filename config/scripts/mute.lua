@@ -1,5 +1,5 @@
--- Mute the selected items or tracks. Clicking on an item also selects its track: the last
--- one that was clicked, item or track, tells which are wanted.
+-- Mute the selected items or tracks. Clicking on an item also selects its track:
+-- the last one that was clicked, item or track, tells which are wanted.
 
 local r = reaper
 local items, tracks = r.CountSelectedMediaItems(0), r.CountSelectedTracks(0)

@@ -7,9 +7,10 @@ SWS = $(PLUGINS)/reaper_sws-x86_64.so
 JS = $(PLUGINS)/reaper_js_ReaScriptAPI64.so
 AMP = $(HOME)/.vst3/TONE3000.vst3
 AMP_PRESETS = $(HOME)/.config/TONE3000/Presets/Factory
-# make does not support spaces in file names
+# without the space of the original name, which make does not support
 FM = $(HOME)/.vst3/Six-Sines.vst3
 DELAY = $(HOME)/.vst3/QDelay.vst3
+ORGAN = /usr/lib64/lv2/b_synth
 SFZ = $(HOME)/.local/share/sfz
 PIANO = $(SFZ)/AccurateSalamander
 SSO = $(SFZ)/SonatinaSymphonicOrchestra
@@ -18,7 +19,6 @@ GUITAR = $(SFZ)/FreePatsCleanGuitar
 # REAPER and sfizz, and read from there when they are not given.
 SONGS ?= $(shell sed -n 's/^defsavepath=//p' $(wildcard $(REAPER_DIR)/reaper.ini) /dev/null)
 SAMPLES ?= $(shell python3 -B -m logic2reaper.library)
-ORGAN = /usr/lib64/lv2/b_synth
 
 $(SWS): url = https://github.com/reaper-oss/sws/releases/download/v2.14.0.7/reaper_sws-x86_64.so
 $(SWS): sha256 = 4cf0629aeeff346c1ed9a355ce826febfacf9775bd6f49f09b1b4f9f053b8644
@@ -40,19 +40,22 @@ $(GUITAR): sha256 = a929a3cbfc8289e325be56dab49f5fd560bbc3995c40b69f8f05caee380e
 
 .PHONY: all
 all:
-	@echo "usage: make install [SONGS=folder] [SAMPLES=folder] | make library EXS24=folder of EXS24 instruments and samples | make test"
+	@echo "usage: make install [SONGS=folder] [SAMPLES=folder]"
+	@echo "       make library EXS24=folder"
+	@echo "       make test"
 
 # REAPER overwrites its config on exit
 .PHONY: check-closed
 check-closed:
 	@if pgrep -x reaper; then echo "error: close REAPER first" >&2; exit 1; fi
 
-# The key map, the scripts and the effects are symlinks: changes made in REAPER end up here.
 .PHONY: check-folders
 check-folders:
 	$(if $(SONGS),,$(error set SONGS to the folder of your REAPER projects))
 	$(if $(SAMPLES),,$(error set SAMPLES to the folder of your SFZ instruments))
 
+# The key map, the scripts and the effects are symlinks: changes made in REAPER end up
+# here.
 .PHONY: install
 install: check-folders check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN)
 	mkdir -p $(HOME)/.local/share/reaper/backups
