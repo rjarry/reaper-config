@@ -187,9 +187,16 @@ class Legacy:
         self.add("AuFl", index << 18, payload)
 
     def add_audio_region(
-        self, index: int, number: int, start: int, length: int, name: bytes
+        self,
+        index: int,
+        number: int,
+        start: int,
+        length: int,
+        name: bytes,
+        anchor: int = 0,
     ):
-        payload = struct.pack("<6xI12xI48xH", start, length, len(name)) + name
+        head = struct.pack("<6xI12xI4xI40xH", start, length, anchor, len(name))
+        payload = head + name
         self.add("AuRg", index << 18, payload, ordinal=number << 16)
 
     def add_object(self, number: int, name: bytes, strip: int, audio: bool):

@@ -149,6 +149,7 @@ class Lso(Legacy):
                     self.get("I", region + 6),
                     self.get("I", region + 0xE),
                     self.mac_name(region + 0x1F),
+                    self.get("I", region + 0x16),
                 )
 
     def translate_texts(self):

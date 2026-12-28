@@ -282,6 +282,11 @@ def lso_project(order: str) -> bytes:
     strip[0x55] = 45  # without precise volume
     strip[0x59] = 127
     driver = struct.pack(order + "I4H", 12, 0xC0, 0, 0, 0x1234)
+    audio = bytearray(lso.AUDIO_FILE + lso.AUDIO_REGION)
+    audio[0x1A:0x1F] = b"a.wav"
+    struct.pack_into(order + "I", audio, 0x1E8, 1000)
+    struct.pack_into(order + "I", audio, 0x1F8, 1)
+    struct.pack_into(order + "I4xI4xI", audio, lso.AUDIO_FILE + 6, 200, 3000, 500)
     magic = b"\x13\x47\xc0\xab" if order == "<" else b"\xab\xc0\x47\x13"
     return directory(
         order,
@@ -291,6 +296,7 @@ def lso_project(order: str) -> bytes:
             legacy.METER: {0: seq(b"meter", meter)},
             legacy.TEMPO: {0: seq(b"tempo", *tempo)},
             6: {2: bytes(0x12) + b"Fin d\x8ebut\0"},
+            legacy.AUDIO_FILES: {0: bytes(audio)},
             legacy.MIXERS: {17: driver + strip + buses(order)},
             legacy.OBJECTS: {22: bytes(obj)},
             legacy.MARKERS: {1: seq(b"markers", *marker)},
@@ -332,6 +338,16 @@ class LegacyTest(unittest.TestCase):
             with self.subTest(order=order):
                 song = self.check(lso.Lso(lso_project(order)).translate())
                 self.assertEqual(song.markers, [(960, "Fin d\u00e9but")])
+
+    def test_anchor(self):
+        for order in "<>":
+            with self.subTest(order=order):
+                records = lso.Lso(lso_project(order)).translate()
+                importer = logicx.Importer("a.logic", records)
+                importer.convert()
+                (item,) = importer.audio_item(bytes(80), 3840, projectdata.END)
+                assert isinstance(item, AudioItem)
+                self.assertEqual((item.tick, item.offset, item.length), (3360, 0.2, 3))
 
     def test_damaged(self):
         for data in (lso_project("<")[:0x800], lso_project("<")[:-9]):

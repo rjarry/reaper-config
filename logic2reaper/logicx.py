@@ -444,6 +444,10 @@ class Importer:
             seconds = self.song.seconds(tick + beats * TICKS) - self.song.seconds(tick)
             speed = frames / rate / seconds
         length = u32(region, 0x16) / rate / speed
+        # the position is the one of the anchor, it is only set in .lso songs
+        if anchor := u32(region, 0x1E):
+            start = self.song.seconds(tick) - anchor / rate / speed
+            tick = self.song.ticks(start)
         if end != END:
             limit = self.song.seconds(end) - self.song.seconds(tick)
             length = min(length, limit)
