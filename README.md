@@ -23,7 +23,7 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
     replaces the `Backups` folder of each project. To restore a backup, copy it
     next to its project first, otherwise its audio files may not be found.
   - Dragging the edge of an item does not loop it, and stops at the end of the
-    audio file. To loop an item, turn on "Loop source" in its properties (F2).
+    audio file. To loop an item, press L first.
   - No fades are added to split and recorded items, nor when playback starts.
   - REAPER asks which project to open when it starts, does not ask what to do with
     new recordings, and discards incomplete takes of loop recordings.
@@ -55,6 +55,13 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
   shortcuts, becomes a symlink to the one in `config/`. Changes made in the
   REAPER action list then show up in `git diff`. An existing file is renamed to
   `reaper-kb.ini.~1~`.
+  - In the arrange view, L turns the loop of the selected items on or off and J joins
+    them. M and S mute and solo the selected items, or the selected tracks if a track was
+    clicked last (`mute.lua` and `solo.lua`). B splits items at the time selection, or at
+    the edit cursor if there is none. L, M and S do not lock the project, insert a
+    marker and split items anymore.
+  - In the piano roll, B splits the selected notes, instead of S, M mutes them and J joins
+    them.
 - The [SWS](https://www.sws-extension.org/) and
   [js_ReaScriptAPI](https://github.com/juliansader/ReaExtensions) extensions are
   downloaded (x86_64 only) and their checksum is verified.
