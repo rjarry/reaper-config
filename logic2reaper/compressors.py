@@ -451,6 +451,7 @@ CONVERTERS: dict[str, Callable[[Plugin, list[str]], list[Effect]]] = {
     # third party plugin, the one of Logic is in effects.py
     "Limiter": other_limiter,
     "dB-M m li": other_limiter,
+    "L2007 Mastering Limiter": other_limiter,
     "Ozone 3": other_limiter,
 }
 

@@ -46,6 +46,10 @@ class AudioItem:
     mute: bool = False
     loop: float = 0
     color: int | None = None
+    right: str = ""  # file of the right channel, if it is a separate one
+    # shape and curvature of REAPER
+    fade_in_shape: tuple[int, float] = (0, 0.0)
+    fade_out_shape: tuple[int, float] = (0, 0.0)
 
 
 @dataclass
@@ -151,7 +155,10 @@ class Song:
     warnings: list[str] = field(default_factory=list)
 
     def __post_init__(self):
-        self.tempos.sort()
+        self.set_tempos(self.tempos)
+
+    def set_tempos(self, tempos: list[tuple[int, float]]):
+        self.tempos = sorted(tempos)
         self.times = [0.0]
         for (t0, bpm), (t1, _) in zip(self.tempos, self.tempos[1:]):
             self.times.append(self.times[-1] + (t1 - t0) * 60 / bpm / TICKS)

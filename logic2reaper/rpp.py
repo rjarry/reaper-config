@@ -59,11 +59,13 @@ def write_item(song: Song, item: MidiItem | AudioItem) -> list[str]:
         seconds = song.seconds(item.tick + length) - start
         offset, speed = 0.0, 1.0
         gain, fade_in, fade_out = 0.0, 0.0, 0.0
+        shape_in = shape_out = 0, 0.0
     else:
         source = audio_source(item)
         seconds = item.length
         offset, speed = 0.0 if item.loop else item.offset, item.speed
         gain, fade_in, fade_out = item.gain, item.fade_in, item.fade_out
+        shape_in, shape_out = item.fade_in_shape, item.fade_out_shape
     if item.loop:
         seconds = song.seconds(item.tick + item.loop) - start
     return [
@@ -71,8 +73,8 @@ def write_item(song: Song, item: MidiItem | AudioItem) -> list[str]:
         f"POSITION {start:.12f}",
         f"LENGTH {seconds:.12f}",
         f"LOOP {int(bool(item.loop))}",
-        f"FADEIN 0 {fade_in:.6f} 0 0 0 0 0",
-        f"FADEOUT 0 {fade_out:.6f} 0 0 0 0 0",
+        f"FADEIN {shape_in[0]} {fade_in:.6f} 0 {shape_in[0]} 0 {shape_in[1]:g} 0",
+        f"FADEOUT {shape_out[0]} {fade_out:.6f} 0 {shape_out[0]} 0 {shape_out[1]:g} 0",
         f"MUTE {int(item.mute)} 0",
         f"NAME {quote(item.name)}",
         f"VOLPAN 1 0 {10 ** (gain / 20):.8f} -1",

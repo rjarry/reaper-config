@@ -5,7 +5,7 @@ Gather a converted song and its audio files in a folder which can be moved.
 import os
 from pathlib import Path
 
-from . import library, rpp
+from . import library, rpp, stereo
 from .song import AudioItem, Song
 
 
@@ -28,6 +28,27 @@ def locate(song: Song, files: dict[str, list[str]]):
                 song.warnings.append(text)
 
 
+def sides(song: Song) -> dict[Path, tuple[Path, Path]]:
+    """
+    Return the files of each stereo recording made of two mono files, by the path of a
+    stereo one that does not exist. The items will use it.
+    """
+    found = {}
+    for track in song.tracks:
+        for item in track.items:
+            if not isinstance(item, AudioItem) or not item.right:
+                continue
+            left, right = Path(item.path), Path(item.right)
+            item.right = ""
+            if not left.is_absolute() or not right.is_absolute():
+                song.warnings.append(f"only one side of {item.name} found")
+                continue
+            name = f"{left.stem.removesuffix('.L')}.stereo.wav"
+            item.path = str(left.with_name(name))
+            found[Path(item.path)] = left, right
+    return found
+
+
 def collect(song: Song, folder: Path):
     """
     Copy the audio files, and write the project last: if it is there, all files are.
@@ -35,6 +56,7 @@ def collect(song: Song, folder: Path):
     project = folder / f"{folder.name}.RPP"
     if project.exists():
         raise FileExistsError(f"{project} already exists")
+    pairs = sides(song)
     users = [
         (item, "path")
         for track in song.tracks
@@ -49,7 +71,11 @@ def collect(song: Song, folder: Path):
     ]
     names = library.unique_names(Path(getattr(user, key)) for user, key in users)
     for source, name in names.items():
-        library.copy(source, folder / "audio" / name)
+        target = folder / "audio" / name
+        if source in pairs:
+            stereo.merge(*pairs[source], target)
+        else:
+            library.copy(source, target)
     for user, key in users:
         setattr(user, key, f"audio/{names[Path(getattr(user, key))]}")
     folder.mkdir(parents=True, exist_ok=True)

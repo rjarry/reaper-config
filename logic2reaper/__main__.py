@@ -1,5 +1,6 @@
 """
-Convert Logic songs (.logicx, .logic, .lso) to REAPER projects (.RPP).
+Convert Logic songs (.logicx, .logic, .lso) and Pro Tools sessions (.ptf) to REAPER
+projects (.RPP).
 """
 
 import argparse
@@ -7,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import collect, effects, exs2sfz, library, logicx, rpp, samplers
+from . import collect, effects, exs2sfz, library, logicx, protools, rpp, samplers
 from .song import Song
 
 
@@ -43,7 +44,10 @@ def main():
     args = parser.parse_args()
     if args.output.exists():
         parser.error(f"{args.output} already exists")
-    song = logicx.load(args.song)
+    session = args.song.suffix.lower() == ".ptf"
+    if session and args.output.suffix.upper() == ".RPP":
+        parser.error("the output of Pro Tools sessions must be a folder")
+    song = (protools if session else logicx).load(args.song)
     files = exs2sfz.index(map(os.path.abspath, args.samples))
     if files:
         folder = library.folder()

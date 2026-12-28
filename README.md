@@ -257,6 +257,28 @@ python3 -m logic2reaper -s ~/samples "My Song.logic" ~/songs/jazz/my_song
 This creates `my_song.RPP`, `audio/` and `report.txt`, which has the warnings
 and the replaced plugins.
 
+### Pro Tools sessions
+
+The `.ptf` sessions of Pro Tools 7 are converted the same way. The output must be
+a folder, because the two mono files of each stereo recording are merged into
+one:
+
+```
+python3 -m logic2reaper "My Session.ptf" ~/songs/metal/my_session
+```
+
+Converted: audio clips, fades and crossfades with their curves, tracks, aux
+inputs, buses, sends, master fader, volume, pan, mute, volume automation, manual
+tempo, time signature changes and inserts. The Waves, URS and UAD plugins become
+the same ones as for Logic songs. The mono tracks follow the pan law of Pro
+Tools, which is 2.5 dB lower in the center.
+
+Not converted, with a warning: MIDI, tempo changes, the width of stereo tracks,
+the playlists that are not selected, and the automation of the pan, mute and
+sends. The automation of the plugins is ignored without a warning. Tracks that
+are not active are muted. L2007 Mastering Limiter becomes ReaLimit without its
+settings, which are not in the session.
+
 ### EXS24 tracks
 
 With `-s`, a folder where EXS24 instruments and their samples are searched in
@@ -445,6 +467,8 @@ GPL-3.0-only, see [LICENSE](LICENSE). The layout of the EXS24 files comes from
 [ConvertWithMoss](https://github.com/git-moss/ConvertWithMoss) (LGPL-3.0) and
 the one of the Logic Pro X songs from
 [LogicProFormatWriter](https://github.com/jonkubis/LogicProFormatWriter) (MIT).
+The encryption and the clips of the Pro Tools sessions come from
+[ptformat](https://github.com/zamaudio/ptformat) (LGPL-2.1-or-later).
 
-This project is not affiliated with Apple. Logic Pro and EXS24 are trademarks of
-Apple Inc.
+This project is not affiliated with Apple or Avid. Logic Pro and EXS24 are
+trademarks of Apple Inc. Pro Tools is a trademark of Avid Technology, Inc.
