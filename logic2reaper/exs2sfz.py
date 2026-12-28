@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import exs, library, samplers, sfz, substitutes
+from . import battery, exs, library, samplers, sfz, substitutes
 from .song import Song
 from .substitutes import COLLECTED, SUBSTITUTES
 
@@ -128,6 +128,31 @@ def convert_plugin(
     return str(path.relative_to(top)), warnings + extra
 
 
+def convert_kit(
+    layers: list[battery.Layer],
+    played: set[int],
+    song: str,
+    top: Path,
+    files: dict[str, list[str]],
+) -> str:
+    """
+    Convert a kit of Battery to an instrument of the library, and return its path.
+    """
+    name = f"battery_{library.slug(song)}"
+    folder = top / "drums" / name
+    found = [
+        find(exs.Sample(layer.name, layer.folder, 0), files, folder) for layer in layers
+    ]
+    copies = library.unique_names(Path(path) for path in found if path)
+    paths = [f"samples/{copies[Path(path)]}" if path else None for path in found]
+    text, missing = battery.write(layers, paths, played)
+    if missing:
+        raise ValueError(f"samples of Battery not found: {', '.join(missing)}")
+    for sample, copy in copies.items():
+        library.copy(sample, folder / "samples" / copy)
+    return str(library.store(name, text, folder).relative_to(top))
+
+
 def convert_song(song: Song, top: Path, files: dict[str, list[str]]):
     """
     Convert the EXS24 instruments of all tracks, and find the ones that replace other
@@ -137,6 +162,16 @@ def convert_song(song: Song, top: Path, files: dict[str, list[str]]):
     done: dict[tuple[str, frozenset[tuple[int, int]]], str] = {}
     for track in song.tracks:
         for plugin in track.plugins:
+            layers = []
+            if plugin.name.startswith("Battery"):
+                layers = battery.parse(plugin.data)
+            if layers:
+                played = {note.pitch for note in song.notes(track)}
+                try:
+                    track.sfz = convert_kit(layers, played, song.name, top, files)
+                    continue
+                except (OSError, ValueError) as e:
+                    song.warnings.append(f"{track.name}: {e}")
             name, params, notes = samplers.choose(plugin, track.name)
             if not name:
                 continue

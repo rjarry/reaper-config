@@ -4,6 +4,7 @@ import plistlib
 import struct
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -11,10 +12,12 @@ from xml.etree import ElementTree
 
 from logic2reaper import (
     amps,
+    battery,
     cockos,
     compressors,
     effects,
     exs,
+    exs2sfz,
     fm7,
     guitarrig,
     legacy,
@@ -1246,6 +1249,38 @@ class SamplersTest(unittest.TestCase):
         self.assertEqual((params[exs.BEND_UP], notes[60]), (24, 48))
         self.assertEqual(
             [samplers.superior(n) for n in (24, 36, 61, 67)], [38, 36, 42, 46]
+        )
+
+    def test_battery(self):
+        cell = (
+            '<SampleSlot lowKey="49" highKey="49" rootKey="42" volume="0.5" pan="0.5"'
+            ' pitch="2.0" sstart="{}" muteGroup="1"><Sample file="D:\\Kits\\{}"'
+            ' lowVelo="1" highVelo="127" layerVolume="1.0"/></SampleSlot>'
+        )
+        patch = f"<BatteryPatch>{cell.format(100, 'Hat 1.wav')}</BatteryPatch>\0"
+        data = b"Battery" + zlib.compress(patch.encode())
+        track = Track("drums", plugins=[Plugin(0, "Battery", "", "", data)])
+        track.items = [MidiItem(0, 960, "", [Note(0, 1, 0, 49, 100)])]
+        song = Song("My song", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "Hat 1.wav"
+            source.write_bytes(b"x")
+            top = Path(tmp) / "library"
+            exs2sfz.convert_song(song, top, {"hat 1.wav": [str(source)]})
+            self.assertEqual(track.sfz, "drums/battery_my_song/battery_my_song.sfz")
+            text = (top / track.sfz).read_text()
+            self.assertIn("lokey=49 hikey=49", text)
+            self.assertIn("volume=-3.01 tune=1200 offset=100 group=1", text)
+            self.assertTrue((top / "drums/battery_my_song/samples/hat_1.wav").exists())
+        self.assertEqual(song.warnings, [])
+        layers = [
+            battery.Layer("", name, (key, key), (low, low + 9), 1, 0.5, 1)
+            for name, key, low in (("a", 40, 1), ("b", 40, 10), ("c", 41, 1))
+        ]
+        text, missing = battery.write(layers, ["a.wav", None, None], {40, 41})
+        self.assertEqual((text.count("sample=a.wav"), missing), (2, ["c"]))
+        self.assertEqual(
+            battery.split("@v001Gd004KitsF-0001008000kick.wav"), ("Kits", "kick.wav")
         )
 
     def test_guitar(self):

@@ -291,8 +291,11 @@ python3 -m logic2reaper -s ~/samples "My Song.logic" my-song.RPP
 Other samplers also need `-s`. They play instruments of the library, chosen in
 `logic2reaper/samplers.py`:
 
-- Drumkit From Hell and Battery: `DrumKIT Diabeteman`. The layout of the former
-  is not documented, it was deduced from the rhythm of a few songs
+- Battery 2 and 3: the kit stored in the song, with its own samples. Only the
+  layout, the volume, the pan, the pitch and the mute groups of the cells are
+  used. `DrumKIT Diabeteman` if some samples are missing
+- Drumkit From Hell: `DrumKIT Diabeteman`. Its layout is not documented, it was
+  deduced from the rhythm of a few songs
 - Ultrabeat and Stylus RMX: `EXS 808`, or `DrumKIT Diabeteman` for acoustic
   sounds
 - Trilogy: a bass with a similar name
