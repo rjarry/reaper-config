@@ -3,6 +3,7 @@ Replace delays with the QDelay VST3 plugin.
 """
 
 import math
+import struct
 
 from .compressors import juce_state
 from .song import Effect, Plugin, vst3
@@ -107,6 +108,25 @@ def tape(plugin: Plugin, tempo: float, warnings: list[str]) -> Effect:
     if v[8] != 50:
         warnings.append(f"groove of {plugin.name} ignored")
     return qdelay(params)
+
+
+def samples(plugin: Plugin) -> list[Effect]:
+    """
+    Sample Delay. Older versions store the number of samples of each side as integers,
+    followed by their range.
+    """
+    start = plugin.data.find(b"DLY1")
+    if start < 0:
+        left, right = plugin.values()[:2]
+    else:
+        left, _, _, right = struct.unpack_from(">4I", plugin.data, start + 32)
+    if left == right == 0:
+        return []
+    # QDelay cannot be shorter than 1 ms, keep the difference
+    shift = max(0, 1 - min(left, right) / 44.1)
+    params = milliseconds("l", left / 44.1 + shift)
+    params |= milliseconds("r", right / 44.1 + shift)
+    return [qdelay(params | {"mix": 1, "feedback": 0})]
 
 
 def designer(plugin: Plugin, tempo: float, warnings: list[str]) -> Effect:

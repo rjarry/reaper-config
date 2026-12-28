@@ -1,5 +1,5 @@
 """
-Replace Guitar Amp Pro with TONE3000, using presets saved in that plugin.
+Replace amplifiers and distortion pedals with TONE3000, using presets saved in that plugin.
 """
 
 import re
@@ -9,12 +9,15 @@ from pathlib import Path
 
 from .song import Effect, Plugin, vst3
 
+NAME = "TONE3000 (TONE3000)"
 PRESETS = Path.home() / ".config/TONE3000/Presets"
 # used when there is no preset with the name of the tone
 FACTORY = {
     "bass": "Ampeg Bass Drive",
     "clean": "Matchless Crunch",
+    "fuzz": "Stereo Fuzz",
     "lead": "Bogner Fullstack",
+    "overdrive": "Marshall Bluesbreaker",
     "rhythm": "Mesa Pitch Shift",
 }
 
@@ -117,6 +120,36 @@ def tone(plugin: Plugin, track: str, model: int) -> str:
 
 def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
     """
+    Choose a tone, and the position of the gain knob from 0 to 10. The settings of the
+    plugins of other vendors are unknown.
+    """
+    gain = 5.0
+    match plugin.name:
+        case "GtrAmpPro" | "Guitar Amp":
+            values = plugin.values()
+            name, gain = tone(plugin, track, int(values[15])), values[6]
+        case "Bass Amp":
+            name = "bass"
+        case "Amp":
+            name, gain = tone(plugin, track, RHYTHM[0]), plugin.values()[1]
+        case "Amplitube":
+            name = tone(plugin, track, RHYTHM[0])
+        case "GuitarRig2":
+            force = "Silent Force" in plugin.preset
+            name = tone(plugin, track, LEAD[0] if force else 0)
+        case "Fuzz-Wah":
+            warnings.append("wah of Fuzz-Wah ignored")
+            name, gain = "fuzz", plugin.values()[6]
+            if gain <= 0:
+                return []
+        case _:
+            name = "bass" if re.search("bass", track, re.I) else "overdrive"
+            gain = plugin.values()[0] / 5  # from 0 to 50 dB
+    return [capture(plugin.name, name, gain, warnings)]
+
+
+def capture(source: str, name: str, gain: float, warnings: list[str]) -> Effect:
+    """
     A capture has a fixed gain. Change the input level of the preset by 2 dB per unit
     of the gain knob instead, which goes from 0 to 10. This is a guess.
 
@@ -124,13 +157,11 @@ def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
     make the one of a capture muddy. The output level compensates the loudness of that
     amplifier, and TONE3000 normalizes the one of the captures.
     """
-    values = plugin.values()
-    name = tone(plugin, track, int(values[15]))
     chain, params = load(name)
-    params["inputLevel"] += (values[6] - 5) * 2 / 48
+    params["inputLevel"] += (gain - 5) * 2 / 48
     params["inputLevel"] = max(0, min(1, params["inputLevel"]))
     warnings.append(
-        f"{plugin.name} replaced with the {name} preset, check its tone and level"
+        f"{source} replaced with the {name} preset, check its tone and level"
     )
     parameters = [
         Tree("PARAM", {"id": b"\x05" + k.encode() + b"\0", "value": double(v)}, [])
@@ -138,13 +169,11 @@ def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
     ]
     version = {"schemaVersion": b"\x01" + struct.pack("<i", 1)}
     state = Tree("TONE3000State", version, [Tree("PARAMETERS", {}, parameters), chain])
-    return [
-        vst3(
-            "TONE3000 (TONE3000)",
-            "TONE3000.vst3",
-            1633553899,
-            "ABCDEF019182FAEB5446544654334B30",
-            b"T3KB" + write(state),
-            inputs=2,
-        )
-    ]
+    return vst3(
+        NAME,
+        "TONE3000.vst3",
+        1633553899,
+        "ABCDEF019182FAEB5446544654334B30",
+        b"T3KB" + write(state),
+        inputs=2,
+    )

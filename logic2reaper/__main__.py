@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import collect, effects, exs2sfz, library, logicx, rpp
+from . import collect, effects, exs2sfz, library, logicx, rpp, samplers
 from .song import Song
 
 
@@ -17,7 +17,7 @@ def report(song: Song) -> list[str]:
         for p in track.plugins:
             line = f"{track.name}: plugin {p.name!r} preset {p.preset!r}"
             names = [effect.name for effect in track.effects if effect.source is p]
-            if p.name.startswith("EXS24") and track.sfz:
+            if track.sfz and samplers.choose(p, track.name)[0]:
                 names.append(track.sfz)
             if names:
                 line += f" replaced with {' and '.join(names)}"

@@ -21,6 +21,7 @@ from logic2reaper import (
     lso,
     projectdata,
     rpp,
+    samplers,
     septima,
 )
 from logic2reaper.song import (
@@ -475,7 +476,8 @@ class SeptimaTest(unittest.TestCase):
     def test_two_amplifiers(self):
         plugins = [Plugin(i, "GtrAmpPro", "", "EMAG") for i in range(3)]
         plugins[0].bypass = True
-        effects_ = [Effect("e", "f", source=p) for p in plugins]
+        plugins.insert(1, Plugin(3, "Overdrive", "", "EMAG"))
+        effects_ = [Effect(amps.NAME, "f", source=p) for p in plugins]
         track = Track("t", plugins=plugins, effects=effects_)
         effects.drop_amplifiers(track, [])
         self.assertEqual([e.source.slot for e in track.effects], [0, 1])
@@ -1154,7 +1156,7 @@ class EffectsTest(unittest.TestCase):
         data = bytes(8) + struct.pack(">I", len(values))
         data += b"".join(struct.pack(">If", *item) for item in values.items())
         (multi_q,), warnings = self.convert("Strip Pro", plistlib.dumps({"data": data}))
-        self.assertEqual(len(warnings), 1)
+        self.assertEqual(warnings, [])
         params = self.params(multi_q)
         self.check(params, british_hpf_freq=50, british_lf_gain=3)
         self.assertNotIn("british_lm_gain", params)  # disabled
@@ -1172,6 +1174,84 @@ class EffectsTest(unittest.TestCase):
         self.assertEqual(params["hiboost"], {"f32": 4})
         count, kind, _, freq = struct.unpack_from("<3Id", mids.state, 4)
         self.assertEqual((count, kind, freq), (1, cockos.BELL, 300))
+
+
+class ExtrasTest(unittest.TestCase):
+    def convert(self, name: str, *values: float, vendor: str = "EMAG") -> list[Effect]:
+        data = b"EMAGPPST" + bytes(8) + struct.pack(f">{len(values)}f", *values)
+        return effects.convert(Plugin(0, name, "", vendor, data), "t", [], {}, 120)
+
+    def test_vocal_transformer(self):
+        (effect,) = self.convert("VocalTrf", -9, 12, 80, 0)
+        header = struct.unpack_from("<IiIII", effect.state)
+        self.assertEqual(header, (0, -1, 1, 44, 2))
+        _, wet, dry, *voice = struct.unpack_from("<14f", effect.state, 20)
+        self.assertAlmostEqual(wet, 0.8)
+        self.assertAlmostEqual(dry, 0.2)
+        self.assertEqual(voice[1:3], [1, 0.5 - 9 / 48])
+        self.assertEqual(voice[6], 0.75)
+        self.assertEqual(len(effect.state), 32 + 44)
+
+    def test_stereo(self):
+        self.assertEqual(self.convert("DirMixer", 0, 0, 1), [])
+        (effect,) = self.convert("DirMixer", 0, 10, 0.2)
+        self.assertEqual([round(x) for x in effect.sliders], [10, 20, 0, 0])
+
+    def test_sample_delay(self):
+        def convert(left: int, right: int) -> list[Effect]:
+            data = b"DLY1" + bytes(28) + struct.pack(">4I", left, 0, 0, right)
+            return effects.convert(
+                Plugin(0, "SampleDly", "", "CLEM", data), "t", [], {}, 120
+            )
+
+        self.assertEqual(convert(0, 0), [])
+        (effect,) = convert(0, 441)
+        self.assertIn(b'id="rate_l" value="0.001"', effect.state)
+        self.assertIn(b'id="rate_r" value="0.011"', effect.state)
+
+
+class SamplersTest(unittest.TestCase):
+    def test_names(self):
+        for name, preset, track, expected, note in (
+            ("Sculpture", "Marimba.pst", "", "Marimba.exs", 60),
+            ("Sculpture", "Dark Night Pad.pst", "", "", 60),
+            ("Ultrabeat", "Analog Snare Bank.pst", "", "EXS 808.exs", 38),
+            ("Battery", "", "kick adds", samplers.DRUMS, 60),
+            ("TheGrand", "", "", "pianos/salamander", 60),
+        ):
+            result, _, notes = samplers.choose(Plugin(0, name, preset, ""), track)
+            self.assertEqual((result, notes.get(60, 60)), (expected, note))
+        plugin = Plugin(0, "Trilogy", "", "", b"..Hollow Fretless..")
+        name, _, notes = samplers.choose(plugin, "")
+        self.assertEqual((name, notes[30]), ("FRETLESS 2.exs", 42))
+        self.assertEqual(
+            [samplers.superior(n) for n in (24, 36, 61, 67)], [38, 36, 42, 46]
+        )
+
+    def test_lower(self):
+        notes = [Note(0, 1, 0, pitch, 100) for pitch in (90, 109)]
+        self.assertEqual(samplers.lower("Glockenspiel.exs", notes), 0)
+        self.assertEqual(samplers.lower("Xylophone.exs", notes), 2)
+        self.assertEqual([note.pitch for note in notes], [66, 85])
+
+    def test_lead_guitar(self):
+        """
+        The amplifier is added when neither the track nor its bus has one.
+        """
+        data = b"SAMPSAM1" + b"Lead Guitar".ljust(64, b"\0")
+        bus = Track("b", plugins=[Plugin(0, "Amplitube", "", "")])
+        song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[bus])
+        for sends in [], [(bus, 1.0)]:
+            plugin = Plugin(0, "EXSP24", "", "", data)
+            song.tracks.append(Track("t", plugins=[plugin], sends=sends))
+        with mock.patch.object(
+            amps,
+            "load",
+            return_value=(amps.Tree("ChainSnapshot", {}, []), {"inputLevel": 0.5}),
+        ):
+            effects.convert_song(song)
+        names = [[e.name.split()[1] for e in t.effects] for t in song.tracks]
+        self.assertEqual(names, [["TONE3000"], ["ToneWerk", "TONE3000"], ["ToneWerk"]])
 
 
 class RppTest(unittest.TestCase):

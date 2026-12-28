@@ -12,7 +12,7 @@ from . import cockos
 from .song import Effect, Plugin, vst3
 
 # modes of Multi-Comp
-OPTO, VCA, STUDIO_FET, DIGITAL = 0, 2, 4, 6
+OPTO, VCA, STUDIO_FET, DIGITAL, MULTIBAND = 0, 2, 4, 6, 7
 # mode of Unfairboy
 VINTAGE = 2
 
@@ -366,6 +366,60 @@ def fairchild(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     return [unfairboy(params)]
 
 
+def multipressor(plugin: Plugin, warnings: list[str]) -> list[Effect]:
+    """
+    The bands go from the highest to the lowest one. The order of the settings is deduced
+    from their values in two presets.
+    """
+    v = plugin.values()
+    if v[0] != 4:
+        raise ValueError(f"{v[0]:g} bands not supported")
+    warnings.append("expanders of Multipress ignored")
+    params: dict[str, float] = {"mode": MULTIBAND, "oversampling": 0}
+    for i, band in enumerate(("high", "highmid", "lowmid", "low")):
+        freq, release, _, _, _, threshold, ratio, gain, _, attack, on = v[
+            2 + 11 * i : 13 + 11 * i
+        ]
+        if i < 3:
+            params[f"mb_crossover_{3 - i}"] = freq
+        params |= {
+            f"mb_{band}_threshold": threshold,
+            f"mb_{band}_ratio": ratio if on else 1,
+            f"mb_{band}_attack": attack,
+            f"mb_{band}_release": release,
+            f"mb_{band}_makeup": gain,
+        }
+    return [multi_comp(params)]
+
+
+def adaptive(plugin: Plugin, warnings: list[str]) -> list[Effect]:
+    """
+    Adaptive Limiter: input scale, gain and output level.
+    """
+    scale, gain, output = plugin.values()[:3]
+    return [cockos.limit(min(0, output - scale - gain), output)]
+
+
+def l1(plugin: Plugin, warnings: list[str]) -> list[Effect]:
+    _, threshold, ceiling = waves(plugin)[:3]
+    return [cockos.limit(threshold, ceiling)]
+
+
+def other_limiter(plugin: Plugin, warnings: list[str]) -> list[Effect]:
+    warnings.append(f"settings of {plugin.name} ignored, it only limits the peaks")
+    return [cockos.limit(0, 0)]
+
+
+def strip(plugin: Plugin, warnings: list[str]) -> list[Effect]:
+    """
+    URS Strip, only its compressor. A single preset was available.
+    """
+    threshold = struct.unpack_from(">f", properties(plugin)["data"], 16)[0]
+    warnings.append(f"only the threshold of {plugin.name} is converted")
+    ratio = 3
+    return [digital(threshold, ratio, 10, 100, makeup(threshold, ratio, -12))]
+
+
 CONVERTERS: dict[str, Callable[[Plugin, list[str]], list[Effect]]] = {
     "Compressor": logic,
     "Comp": logic,
@@ -379,6 +433,16 @@ CONVERTERS: dict[str, Callable[[Plugin, list[str]], list[Effect]]] = {
     "UAD 1176LN": fet,
     "UAD LA2A": opto,
     "UAD Fairch": fairchild,
+    "UAD Precis": other_limiter,
+    "Multipres": multipressor,
+    "AdLimit": adaptive,
+    "L1 limiter": l1,
+    "L1+ Ultram": l1,
+    "Strip": strip,
+    # third party plugin, the one of Logic is in effects.py
+    "Limiter": other_limiter,
+    "dB-M m li": other_limiter,
+    "Ozone 3": other_limiter,
 }
 
 

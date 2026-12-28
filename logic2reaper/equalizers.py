@@ -7,7 +7,7 @@ import struct
 
 from . import cockos
 from .cockos import BELL, HIGH_CUT, HIGH_SHELF, LOW_CUT, LOW_SHELF
-from .compressors import properties, state, waves
+from .compressors import digital, makeup, properties, state, waves
 from .song import Effect, Plugin, vst3
 
 BRITISH = 2
@@ -157,7 +157,12 @@ def strip(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     data = properties(plugin)["data"]
     (count,) = struct.unpack_from(">I", data, 8)
     v = dict(struct.unpack_from(">If", data, 12 + 8 * i) for i in range(count))
-    warnings.append(f"only the equalizer of {plugin.name} is converted")
+    effects = []
+    if v[8] < 0 < v[7]:
+        warnings.append(f"levels of the compressor of {plugin.name} are approximate")
+        threshold, ratio = v[8], 1 + v[7]
+        gain = v[10] + makeup(threshold, ratio, -12)
+        effects.append(digital(threshold, ratio, v[5], v[6], gain))
     bands: list[tuple] = []
     # otherwise, the filters are for the side chain of the compressor
     if v[19] != 1:
@@ -176,7 +181,7 @@ def strip(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     ):
         if v[43] and v[enabled] and round(v[i], 1):
             bands.append((kind, v[i + 1], v[i + 2], v[i]))
-    return british(bands, 0) if bands else []
+    return effects + (british(bands, 0) if bands else [])
 
 
 def pultec(plugin: Plugin, warnings: list[str]) -> list[Effect]:

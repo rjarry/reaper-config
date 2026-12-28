@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import exs, library, sfz
+from . import exs, library, samplers, sfz
 from .song import Song
 from .substitutes import COLLECTED, DOWNLOADS, SUBSTITUTES
 
@@ -115,12 +115,12 @@ def convert_plugin(
     warnings = []
     if substitute := SUBSTITUTES.get(name.lower()):
         warnings.append(f"replaced by {Path(substitute).name}")
-        if substitute in COLLECTED:
-            path = f"{substitute}/{Path(substitute).name}.sfz"
-            if not (top / path).exists():
-                library.collect(DOWNLOADS / COLLECTED[substitute], top / path)
-            return path, warnings
         name, params = substitute, {}
+    if name in COLLECTED:
+        path = f"{name}/{Path(name).name}.sfz"
+        if not (top / path).exists():
+            library.collect(DOWNLOADS / COLLECTED[name], top / path)
+        return path, warnings
     if name.lower() not in files:
         raise ValueError(f"{name} not found")
     source = Path(files[name.lower()][0])
@@ -130,17 +130,26 @@ def convert_plugin(
 
 def convert_song(song: Song, top: Path, files: dict[str, list[str]]):
     """
-    Convert the EXS24 instruments of all tracks. Songs have their own settings, so
-    the library can have several versions of an instrument.
+    Convert the EXS24 instruments of all tracks, and find the ones that replace other
+    samplers. Songs have their own settings, so the library can have several versions of
+    an instrument.
     """
     done: dict[tuple[str, frozenset[tuple[int, int]]], str] = {}
     for track in song.tracks:
         for plugin in track.plugins:
-            if plugin.name != "EXS24":
-                continue
-            name, params = exs.plugin_settings(plugin.data)
+            name, params, notes = samplers.choose(plugin, track.name)
             if not name:
                 continue
+            if plugin.name not in samplers.EXS24:
+                song.warnings.append(
+                    f"{track.name}: {plugin.name} replaced with {Path(name).stem}"
+                )
+            for note in song.notes(track) if notes else ():
+                note.pitch = notes[note.pitch]
+            if octaves := samplers.lower(name, song.notes(track)):
+                song.warnings.append(
+                    f"{track.name}: notes too high for {name}, lowered {octaves} octave(s)"
+                )
             if name.lower() in SAME_IN_ALL_SONGS:
                 params = {}
             key = name, frozenset(params.items())

@@ -30,6 +30,7 @@ COLLECTED = {
     "pianos/salamander": "AccurateSalamander/sfz_daw/Accurate-SalamanderGrandPiano_flat.Recommended.sfz",
     "strings/sonatina_bass": f"{STRINGS}/Bass Solo Sustain.sfz",
     "strings/sonatina_cello": f"{STRINGS}/Cello Solo Sustain.sfz",
+    "strings/sonatina_harp": f"{SSO}/Concert Harp.sfz",
     "strings/sonatina_strings": f"{STRINGS}/All Strings Sustain.sfz",
     "strings/sonatina_violin": f"{STRINGS}/Violin Solo 1 Sustain (looped).sfz",
     "strings/sonatina_violin_pizzicato": f"{STRINGS}/Violin Solo 1 Pizzicato.sfz",
@@ -60,8 +61,6 @@ _REPLACED = {
         "clean electric guitar 2",
         "clean guitar",
         "clean guitar eco",
-        "lead guitar",
-        "lead guitar eco",
     ),
     "pianos/salamander": (
         "grand piano",
@@ -86,12 +85,18 @@ _REPLACED = {
     "DrumKIT Diabeteman.exs": (
         "drum kit diabete dry",
         "drum kit diabete funk",
+        "drum kit dry",
         "kick diabeteman",
+        "rock kit",
     ),
-    "DrumKIT Genista-Sonor-Brass.exs": ("jazz kit", "kit genista-sonor-brass"),
+    "DrumKIT Genista-Sonor-Brass.exs": (
+        "jazz kit",
+        "kit genista-sonor-brass",
+        "swing brushes",
+    ),
     "DrumKIT Metal.exs": ("heavy metal drums",),
     "EXS 808.exs": ("roland tr-808 kit",),
-    "EXS 909.exs": ("roland tr-909 kit",),
+    "EXS 909.exs": ("paris house remix", "roland tr-909 kit"),
     "FENDER JAZZSLAP1 2V.exs": ("slapped electric bass",),
     "Fingerstyle Electric Bass.exs": ("finger bass eco",),
     "FRETLESS 2.exs": (

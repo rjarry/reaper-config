@@ -1,0 +1,31 @@
+desc:Bitcrusher
+// Copyright (c) 2026 Robin Jarry
+// Same settings as Bitcrusher of Logic: drive, clip level, downsampling, resolution.
+
+slider1:0<0,50,0.1>Drive (dB)
+slider2:0<-30,0,0.1>Clip level (dB)
+slider3:1<1,40,1>Downsampling
+slider4:24<1,24,1>Resolution (bits)
+
+@init
+count = 0;
+
+function crush(x) global(drive clip steps) (
+	x = max(-clip, min(clip, x * drive));
+	floor(x * steps + 0.5) / steps;
+);
+
+@slider
+drive = 10 ^ (slider1 / 20);
+clip = 10 ^ (slider2 / 20);
+period = max(1, slider3);
+steps = 2 ^ (slider4 - 1);
+
+@sample
+(count += 1) >= period ? (
+	count = 0;
+	left = crush(spl0);
+	right = crush(spl1);
+);
+spl0 = left;
+spl1 = right;

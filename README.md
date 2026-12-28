@@ -111,29 +111,39 @@ AIFF files are played at the tempo of the song, without changing their pitch.
 GoldVerb, PlatinumVerb and Space Designer are replaced with
 [septima](https://github.com/chmaha/septima). For Space Designer, the name of the
 impulse response gives the type of space and its decay. The level of these reverbs
-is an estimate. Gates and personal impulse responses are reported and not converted.
+is an estimate. Gates and personal impulse responses are played by ReaVerb. AVerb,
+SilverVerb, EnVerb, TrueVerb, UAD DreamVerb and Native Reverb become Septima too, with
+few or none of their settings.
 
 Stereo Delay and Tape Delay become QDelay, which follows the tempo when the delay is a
 straight, dotted or triplet note. It has a single feedback for both sides, and none from
 one side to the other. Chorus, Ensemble, Flanger, Phaser and Tremolo become the JSFX of
 REAPER, the depth of their modulation is a guess. Scanner Vibrato too, with a very short
-delay that moves. Modulation Delay becomes QDelay, and Delay Designer too when its taps are
-evenly spaced: they are replaced by a feedback. Rotor Cabinet becomes the rotary speaker of
-setBfree.
+delay that moves. Modulation Delay becomes QDelay, and Delay Designer too when its taps
+are evenly spaced: they are replaced by a feedback. Sample Delay is a QDelay without
+feedback. Rotor Cabinet becomes the rotary speaker of setBfree.
 
 Fat EQ and the equalizer of URS Strip Pro become the British mode of Multi-Q. The bands
-that it does not have, such as very narrow ones, go to a ReaEQ after it. The compressor
-of Strip Pro is not converted. UAD Pultec becomes PultEQFx, followed by a ReaEQ for the
-mids of the Pro version. The Q and REQ equalizers of Waves become the digital mode of
-Multi-Q.
+that it does not have, such as very narrow ones, go to a ReaEQ after it. The levels of the
+compressor of Strip Pro are estimates. UAD Pultec becomes PultEQFx, followed by a ReaEQ
+for the mids of the Pro version. The Q and REQ equalizers of Waves become the digital mode
+of Multi-Q.
 
 Channel EQ and Linear Phase EQ become ReaEQ and Limiter becomes ReaLimit. ReaEQ has no
 cuts of 6 or 18 dB per octave, the closest slope is used and reported. ReaLimit keeps its
 default release.
 
-Gain is a ReaEQ without bands. Distortion becomes the JSFX of REAPER with the same name,
-its curve is a guess. SubBass becomes "Sub bass", in `config/effects`. The wah of Guitar
-Rig 2 is an equalizer with a moving bell. Its amplifier is not converted.
+Gain is a ReaEQ without bands. On drums and vocals, Distortion becomes the JSFX of REAPER
+with the same name, its curve is a guess. SubBass becomes "Sub bass", in `config/effects`.
+The wah of Guitar Rig 2 is an equalizer with a moving bell.
+
+The effects that only a few songs use become the ones of REAPER: S1 Imager and Direction
+Mixer (Stereo Field Manipulator), Spreader (Pseudo-Stereo), Doubler and Vocal Transformer
+(ReaPitch), Pitch Correction (ReaTune, to set by hand), Exciter, DeEsser, Ringshifter
+(phaser). Bitcrusher is in `config/effects`.
+
+Adaptive Limiter and L1 become ReaLimit, as well as UAD Precision Limiter and Ozone, but
+without their settings. Multipressor becomes the multiband mode of Multi-Comp.
 
 Compressors become Multi-Comp, in its digital mode which has the same settings:
 the ones of Logic (with ReaLimit after it when their limiter is on), Renaissance
@@ -151,7 +161,9 @@ Gates become ReaGate, including the one of RVox which is approximate. C1 becomes
 dynamics" when it only works on one band. That effect is in `config/effects`, REAPER
 only finds it after `make install`.
 
-Guitar Amp Pro becomes TONE3000, with one of these factory presets. To use another
+Guitar Amp Pro, Amp Designer, Bass Amp, Amplitube, Guitar Rig 2 and the distortion pedals
+become TONE3000, with one of these factory presets. There is a single one per track: the
+pedals are ignored when there is an amplifier. To use another
 sound, save a preset in the plugin with one of these names:
 
 - `bass`: "Ampeg Bass Drive", on tracks with "bass" in their name
@@ -160,6 +172,8 @@ sound, save a preset in the plugin with one of these names:
 - `rhythm`: "Mesa Pitch Shift", with its pitch shift disabled, for the other high
   gain amplifiers
 - `clean`: "Matchless Crunch", for the rest
+- `overdrive`: "Marshall Bluesbreaker", for Overdrive and Distortion
+- `fuzz`: "Stereo Fuzz", for Fuzz-Wah, whose wah is ignored
 
 The gain knob of the song changes the input level of the preset. The other knobs
 are ignored, since they were set for another amplifier. The captures are copied
@@ -167,7 +181,7 @@ into the project, which works without the presets. `~/.config/TONE3000/Presets` 
 not in this repository, as most captures cannot be redistributed: make a backup of
 it.
 
-The electric pianos (EVP88) and the clavinet (EVD6, Clav) become ToneWerk. The
+The electric pianos (EVP88, E-Piano) and the clavinet (EVD6, Clav) become ToneWerk. The
 model, volume, equalizer, drive, release, tremolo, chorus and phaser of EVP88 are
 converted. The clavinet is lowered by one octave, like in Logic. Its wah, modulation
 and pickups are not converted, nor is the drive of Clav, which songs play through an
@@ -182,6 +196,9 @@ are reported and not converted.
 ES2 becomes Surge XT too. Its manual documents the depths of the modulations, but the
 detuning of doubled notes is an estimate. The Digiwaves become triangles. The distortion
 and the modulations that Surge XT cannot do are reported and not converted.
+
+ES P and ES E become Surge XT with a simple patch, and so do the pads of Sculpture. The
+settings of Pro-53 cannot be read, it always has the same sound.
 
 The EVB3 organ becomes setBfree. The drawbars, scanner vibrato, volume and rotor speed
 are converted, as well as the harmonic of the percussion. Its level and decay, the
@@ -227,11 +244,23 @@ all sub folders, the instruments are converted and loaded in sfizz (see below):
 python3 -m logic2reaper -s ~/samples "My Song.logic" my-song.rpp
 ```
 
-They are added to the instrument library, which is shared by all songs. A song has its own
-settings for each instrument: when they change the result, another SFZ file is added
-next to the first one, such as `fender_jazz_1_my_song.sfz`. Existing files are never
-changed, and used again by the songs with the same settings. The settings are ignored
-for `DrumKIT Diabeteman`, which is the same in all songs.
+Other samplers play instruments of the library, chosen in `logic2reaper/samplers.py`:
+
+- Drumkit From Hell and Battery: `DrumKIT Diabeteman`. The layout of the former is not
+  documented, it was deduced from the rhythm of a few songs
+- Ultrabeat and Stylus RMX: `EXS 808`, or `DrumKIT Diabeteman` for acoustic sounds
+- Trilogy: a bass with a similar name
+- The Grand: Salamander
+- Sculpture: mallets, harp and clean guitar
+
+The lost lead guitar of Logic is ToneWerk through TONE3000, unless the song already has an
+amplifier after it.
+
+The instruments are added to the library, which is shared by all songs. A song has its own
+settings for each instrument: when they change the result, another SFZ file is added next
+to the first one, such as `fender_jazz_1_my_song.sfz`. Existing files are never changed,
+and used again by the songs with the same settings. The settings are ignored for `DrumKIT
+Diabeteman`, which is the same in all songs.
 
 Instruments of the Logic library are replaced by the closest ones I have or by free
 ones, see `logic2reaper/substitutes.py`. A warning is printed for each of them, and for

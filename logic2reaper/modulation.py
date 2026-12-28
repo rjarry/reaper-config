@@ -1,6 +1,6 @@
 """
-Replace modulation effects with the JSFX of REAPER and the rotary speaker of setBfree. The settings that Logic shows in
-percents are converted with a guess.
+Replace modulation effects with the JSFX of REAPER and the rotary speaker of setBfree.
+The settings that Logic shows in percents are converted with a guess.
 """
 
 import math

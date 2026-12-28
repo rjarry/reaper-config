@@ -120,6 +120,34 @@ def algorithmic(plugin: Plugin) -> Effect:
     return effect(params | levels(dry, wet))
 
 
+def small(plugin: Plugin) -> Effect:
+    """
+    AVerb and SilverVerb. Only the first two settings are understood: the mix and the
+    delay before the reverb.
+    """
+    wet, delay = plugin.values()[:2]
+    params = dict(zip(FIELDS, ROOM)) | {"preDelay": delay}
+    return effect(params | levels(1 - wet / 100, wet / 100))
+
+
+def gated(plugin: Plugin) -> Effect:
+    """
+    EnVerb, whose envelope is replaced with a short decay.
+    """
+    v = plugin.values()
+    params = dict(zip(FIELDS, AMBIENCE)) | {"reverbTime": 2 * (v[6] + v[7]) / 1000}
+    return effect(params | levels(v[1] / 100, v[0] / 100))
+
+
+def other(plugin: Plugin, warnings: list[str]) -> Effect:
+    """
+    Reverbs of other vendors, always on a bus in my songs.
+    """
+    warnings.append(f"settings of {plugin.name.split(" (")[0]} ignored")
+    space = HALL if plugin.name == "Native Re" else ROOM
+    return effect(dict(zip(FIELDS, space)) | levels(0, 1))
+
+
 def convolution(
     plugin: Plugin, warnings: list[str], files: dict[str, list[str]]
 ) -> Effect:

@@ -33,12 +33,14 @@ def parameters(plugin: Plugin) -> dict[str, float]:
 
 def wah(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     """
+    Return nothing if there is no wah pedal.
+
     The range of the pedal, the width of the filter and the tone of the clean
     amplifier behind it were adjusted on the bounce of a song.
     """
     params = parameters(plugin)
     if "LBP" not in params:
-        raise ValueError("it has no wah pedal")
+        return []
 
     def freq(position: float) -> float:
         return 650 * (4000 / 650) ** position

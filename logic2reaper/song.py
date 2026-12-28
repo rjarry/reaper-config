@@ -156,6 +156,20 @@ class Song:
         for (t0, bpm), (t1, _) in zip(self.tempos, self.tempos[1:]):
             self.times.append(self.times[-1] + (t1 - t0) * 60 / bpm / TICKS)
 
+    def notes(self, track: Track) -> list[Note]:
+        """
+        Notes played by the instrument of a track, including the ones of the other
+        tracks with the same channel strip.
+        """
+        return [
+            note
+            for t in self.tracks
+            if (t.channel or t) is track
+            for item in t.items
+            if isinstance(item, MidiItem)
+            for note in item.notes
+        ]
+
     def seconds(self, tick: float) -> float:
         i = max(0, bisect_right(self.tempos, (tick, float("inf"))) - 1)
         start, bpm = self.tempos[i]
