@@ -46,6 +46,7 @@ check-closed:
 # The key map, the scripts and the effects are symlinks: changes made in REAPER end up here.
 .PHONY: install
 install: check-closed $(SWS) $(JS) $(AMP) $(FM) $(ORGAN) $(SFIZZ)
+	mkdir -p $(HOME)/.local/share/reaper/backups
 	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" \
 		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
 	python3 config/merge-ini.py config/mouse.ini $(REAPER_DIR)/reaper-mouse.ini

@@ -18,6 +18,17 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
   Waveform caches (`.reapeaks`) go to `~/.cache/reaper/peaks` instead of next to
   the audio files. New projects and recordings go to `REAPER` in the documents
   folder of `~/.config/user-dirs.dirs`.
+  - Files recorded or imported in a project go to its `media` folder.
+  - Projects are saved every 5 minutes to `~/.local/share/reaper/backups`, which
+    replaces the `Backups` folder of each project. To restore a backup, copy it
+    next to its project first, otherwise its audio files may not be found.
+  - Dragging the edge of an item does not loop it, and stops at the end of the
+    audio file. To loop an item, turn on "Loop source" in its properties (F2).
+  - No fades are added to split and recorded items, nor when playback starts.
+  - REAPER asks which project to open when it starts, does not ask what to do with
+    new recordings, and discards incomplete takes of loop recordings.
+  - New tracks are armed when they are selected.
+  - The piano roll shows the items that are selected in the arrange view.
 - A dark theme that looks like Logic Pro X is created from the default theme of
   REAPER and selected. Its colors and text sizes are in `config/theme.ini`. The
   ones of the menus and dialogs are in `config/libSwell-user.colortheme`.
@@ -37,7 +48,7 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
     its text fields where spaces cannot be typed anymore. It needs `python3-xlib`.
   - `piano-roll.lua` shows the velocity as a line in each note. Drag a note up or
     down with the right button to change it. The gestures of the left button are in
-    `config/mouse.ini`.
+    `config/mouse.ini`, with the one that changes the fades of all selected items.
 - `reaper-kb.ini`, where REAPER stores custom keyboard and mouse wheel
   shortcuts, becomes a symlink to the one in `config/`. Changes made in the
   REAPER action list then show up in `git diff`. An existing file is renamed to
