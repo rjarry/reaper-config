@@ -11,12 +11,13 @@ AMP_PRESETS = $(HOME)/.config/TONE3000/Presets/Factory
 FM = $(HOME)/.vst3/Six-Sines.vst3
 DELAY = $(HOME)/.vst3/QDelay.vst3
 SFZ = $(HOME)/.local/share/sfz
-SFIZZ = $(HOME)/.config/SFZTools/sfizz/settings.xml
 PIANO = $(SFZ)/AccurateSalamander
 SSO = $(SFZ)/SonatinaSymphonicOrchestra
 GUITAR = $(SFZ)/FreePatsCleanGuitar
-# used by the projects, same path as in logic2reaper/library.py
-LIBRARY = /media/nas/audio/samples
+# Folders of the projects and of the SFZ instruments. They are saved in the settings of
+# REAPER and sfizz, and read from there when they are not given.
+SONGS ?= $(shell sed -n 's/^defsavepath=//p' $(wildcard $(REAPER_DIR)/reaper.ini) /dev/null)
+SAMPLES ?= $(shell python3 -B -m logic2reaper.library)
 ORGAN = /usr/lib64/lv2/b_synth
 
 $(SWS): url = https://github.com/reaper-oss/sws/releases/download/v2.14.0.7/reaper_sws-x86_64.so
@@ -39,7 +40,7 @@ $(GUITAR): sha256 = a929a3cbfc8289e325be56dab49f5fd560bbc3995c40b69f8f05caee380e
 
 .PHONY: all
 all:
-	@echo "usage: make install | make library SAMPLES=folder of EXS24 instruments and samples | make test"
+	@echo "usage: make install [SONGS=folder] [SAMPLES=folder] | make library EXS24=folder of EXS24 instruments and samples | make test"
 
 # REAPER overwrites its config on exit
 .PHONY: check-closed
@@ -47,12 +48,18 @@ check-closed:
 	@if pgrep -x reaper; then echo "error: close REAPER first" >&2; exit 1; fi
 
 # The key map, the scripts and the effects are symlinks: changes made in REAPER end up here.
+.PHONY: check-folders
+check-folders:
+	$(if $(SONGS),,$(error set SONGS to the folder of your REAPER projects))
+	$(if $(SAMPLES),,$(error set SAMPLES to the folder of your SFZ instruments))
+
 .PHONY: install
-install: check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN) $(SFIZZ)
+install: check-folders check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN)
 	mkdir -p $(HOME)/.local/share/reaper/backups
-	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" \
+	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" SONGS="$(SONGS)" \
 		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
 	python3 config/merge-ini.py config/mouse.ini $(REAPER_DIR)/reaper-mouse.ini
+	python3 -B -m logic2reaper.library "$(SAMPLES)"
 	python3 -B config/theme.py config/theme.ini $(THEMES)/Default_7.0.ReaperThemeZip \
 		$(THEMES)/Logic.ReaperThemeZip
 	cp config/libSwell-user.colortheme $(REAPER_DIR)/
@@ -122,14 +129,10 @@ $(GUITAR):
 # files that exist are kept
 .PHONY: library
 library: $(PIANO) $(SSO) $(GUITAR)
-	$(if $(SAMPLES),,$(error set SAMPLES to the folder of your EXS24 instruments and samples))
-	python3 -B -m logic2reaper.exs2sfz -s "$(SAMPLES)" $(LIBRARY)
-	python3 -B -m logic2reaper.substitutes $(LIBRARY)
-
-# folder where sfizz searches instruments, its settings are kept if there are any
-$(SFIZZ):
-	mkdir -p $(@D)
-	echo '<properties><entry key="user_files_dir">$(LIBRARY)</entry></properties>' > $@
+	$(if $(SAMPLES),,$(error set SAMPLES to the folder of your SFZ instruments))
+	$(if $(EXS24),,$(error set EXS24 to the folder of your EXS24 instruments and samples))
+	python3 -B -m logic2reaper.exs2sfz -s "$(EXS24)" "$(SAMPLES)"
+	python3 -B -m logic2reaper.substitutes "$(SAMPLES)"
 
 .PHONY: test
 test:

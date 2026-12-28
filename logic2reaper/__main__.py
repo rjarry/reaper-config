@@ -46,7 +46,10 @@ def main():
     song = logicx.load(args.song)
     files = exs2sfz.index(map(os.path.abspath, args.samples))
     if files:
-        exs2sfz.convert_song(song, library.LIBRARY, files)
+        folder = library.folder()
+        if not folder:
+            parser.error("the SFZ folder of sfizz is not set, run make install")
+        exs2sfz.convert_song(song, Path(folder), files)
     effects.convert_song(song, files)
     if args.output.suffix.upper() == ".RPP":
         with open(args.output, "x", encoding="utf-8") as f:

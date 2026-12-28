@@ -6,11 +6,14 @@ is the SFZ folder of sfizz.
 
 import re
 import shutil
+import sys
 import unicodedata
 from collections.abc import Iterable
 from pathlib import Path, PureWindowsPath
+from xml.etree import ElementTree
 
-LIBRARY = Path("/media/nas/audio/samples")
+SETTINGS = Path.home() / ".config/SFZTools/sfizz/settings.xml"
+FOLDER = "entry[@key='user_files_dir']"
 
 # The name of the instrument is checked first, then its folders from the closest one.
 CATEGORIES = {
@@ -26,6 +29,29 @@ CATEGORIES = {
     "keyboards": r"keyboard|organ|electric piano",
     "pianos": r"piano",
 }
+
+
+def folder() -> str:
+    """
+    Return the SFZ folder in the settings of sfizz, empty if it is not set.
+    """
+    if not SETTINGS.exists():
+        return ""
+    return ElementTree.parse(SETTINGS).getroot().findtext(FOLDER) or ""
+
+
+def set_folder(path: str):
+    if path == folder():
+        return
+    root = ElementTree.Element("properties")
+    if SETTINGS.exists():
+        root = ElementTree.parse(SETTINGS).getroot()
+    entry = root.find(FOLDER)
+    if entry is None:
+        entry = ElementTree.SubElement(root, "entry", key="user_files_dir")
+    entry.text = path
+    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+    ElementTree.ElementTree(root).write(SETTINGS, encoding="utf-8")
 
 
 def slug(name: str) -> str:
@@ -140,3 +166,11 @@ def collect(source: Path, target: Path):
     for notice in notices:
         copy(notice, target.parent / file_slug(notice))
     store(target.stem, text, target.parent)
+
+
+if __name__ == "__main__":
+    # used by the Makefile
+    if len(sys.argv) > 1:
+        set_folder(sys.argv[1])
+    else:
+        print(folder())

@@ -5,18 +5,21 @@ Logic songs into it, and RPM packages of the plugins I need.
 
 ## REAPER settings
 
-Close REAPER, then run:
+Close REAPER, then give the folder of the projects and the one of the SFZ instruments:
 
 ```
-make install
+make install SONGS=/path/to/songs SAMPLES=/path/to/samples
 ```
+
+They are saved in the settings of REAPER and sfizz. After that, `make install` is enough,
+and uses the current ones even if they were changed in these programs.
 
 This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
 
 - The settings of `config/prefs.ini` are merged into `reaper.ini`. All other
   settings are kept and the previous file is saved as `reaper.ini.bak`.
   Waveform caches (`.reapeaks`) go to `~/.cache/reaper/peaks` instead of next to
-  the audio files. New projects go to `/media/nas/audio/songs`. Recordings go to
+  the audio files. New projects go to `SONGS`. Recordings go to
   `REAPER` in the documents folder of `~/.config/user-dirs.dirs` only when their
   project is not saved.
   - Files recorded or imported in a project go to its `media` folder.
@@ -83,8 +86,7 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
 - [setBfree](https://github.com/pantherb/setBfree), an emulation of the Hammond
   B3, is installed from the Fedora repositories with `sudo dnf`.
 
-sfizz is set to search instruments in `/media/nas/audio/samples`, unless it already has
-settings.
+sfizz is set to search instruments in `SAMPLES`.
 
 REAPER itself is not installed.
 
@@ -228,7 +230,7 @@ the project uses relative paths, so the folder can be moved. The files that are 
 to the song are searched by name in the folders of `-s`:
 
 ```
-python3 -m logic2reaper -s ~/samples "My Song.logic" /media/nas/audio/songs/jazz/my_song
+python3 -m logic2reaper -s ~/samples "My Song.logic" ~/songs/jazz/my_song
 ```
 
 This creates `my_song.RPP`, `audio/` and `report.txt`, which has the warnings and the
@@ -267,12 +269,12 @@ instruments which are not found.
 
 ## Instrument library
 
-The library is in `/media/nas/audio/samples`, with one folder per instrument which holds
-everything it needs, such as `drums/exs_909/exs_909.sfz` and `drums/exs_909/samples/`. The
-names only have lower case letters, digits and underscores.
+The library is in the SFZ folder of sfizz (`SAMPLES`), with one folder per instrument
+which holds everything it needs, such as `drums/exs_909/exs_909.sfz` and
+`drums/exs_909/samples/`. The names only have lower case letters, digits and underscores.
 
 ```
-make library SAMPLES=/path/to/samples
+make library EXS24=/path/to/samples
 ```
 
 This converts all EXS24 instruments of a folder, and adds the free ones that replace the
@@ -296,7 +298,7 @@ the ones given before the last argument. If several have the same name, the firs
 in alphabetical order wins:
 
 ```
-python3 -m logic2reaper.exs2sfz -s ~/samples /media/nas/audio/samples
+python3 -m logic2reaper.exs2sfz -s ~/samples ~/library
 ```
 
 The samples are copied, the original files are not changed.
