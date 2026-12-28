@@ -61,6 +61,8 @@ def convert(
             return pianos.evp88(plugin, warnings)
         case "EVD6":
             return pianos.evd6(plugin, warnings)
+        case "Clav":
+            return pianos.clav(plugin, warnings)
         case "ES1":
             return synths.es1(plugin, warnings)
         case "EFM1":
@@ -99,7 +101,8 @@ def drop_amplifiers(track: Track, warnings: list[str]):
 
 def lower_octave(track: Track):
     """
-    EVD6 sounds one octave below the notes, which is audible in the bounces of two songs.
+    EVD6 and Clav sound one octave below the notes. It is audible in the bounces of two
+    songs that use the former.
     """
     for item in track.items:
         for note in item.notes if isinstance(item, MidiItem) else ():
@@ -120,7 +123,7 @@ def convert_song(song: Song, files: dict[str, list[str]] = {}):
                 track.effects += effects
                 if plugin.name == "EVB3":
                     upper_manual(track, warnings)
-                elif plugin.name == "EVD6":
+                elif plugin.name in ("EVD6", "Clav"):
                     lower_octave(track)
             song.warnings += [f"{track.name}: {w}" for w in warnings]
         ignored: list[str] = []

@@ -151,11 +151,12 @@ into the project, which works without the presets. `~/.config/TONE3000/Presets` 
 not in this repository, as most captures cannot be redistributed: make a backup of
 it.
 
-The electric pianos (EVP88) and the clavinet (EVD6) become ToneWerk. The model, volume,
-equalizer, drive, release, tremolo, chorus and phaser of EVP88 are converted. The
-clavinet is lowered by one octave, like in Logic. The wah, the modulation and the
-pickups of EVD6 are not converted. ToneWerk needs a few seconds after
-the song is open before it makes any sound.
+The electric pianos (EVP88) and the clavinet (EVD6, Clav) become ToneWerk. The
+model, volume, equalizer, drive, release, tremolo, chorus and phaser of EVP88 are
+converted. The clavinet is lowered by one octave, like in Logic. Its wah, modulation
+and pickups are not converted, nor is the drive of Clav, which songs play through an
+amplifier. ToneWerk needs a few seconds after the song is open before it makes any
+sound.
 
 The ES1 and EFM1 synthesizers become Surge XT. Logic does not document the units of
 their filter, drive, FM and modulations: these are estimates, check them by ear. Filter
@@ -281,7 +282,7 @@ glide, unison, random selection, conditional groups and the modulation matrix
 - [pulteqfx](https://github.com/BurningTreeC/pulteqfx), an equalizer modeled
   after the Pultec ones
 - [tonewerk](https://github.com/Michi71/ToneWerk), Rhodes, Wurlitzer, Clavinet
-  and piano instruments, replaces EVP88 and EVD6
+  and piano instruments, replaces EVP88, EVD6 and Clav
 - [surge-xt](https://github.com/surge-synthesizer/surge), a synthesizer,
   replaces ES1, ES2 and EFM1
 

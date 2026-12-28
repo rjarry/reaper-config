@@ -666,6 +666,16 @@ class InstrumentsTest(unittest.TestCase):
         expected |= {"comp_on": 1, "comp_amount": 50}
         self.assertLessEqual(expected.items(), params.items())
 
+    def test_clav(self):
+        values = [0.0] * 67
+        values[9], values[49], values[50] = -3.5, 2, 20
+        params, warnings = self.convert("Clav", b"EMAGPPST", *values)
+        params = {p.attrib["id"]: float(p.attrib["value"]) for p in params}
+        expected = {"instrument": 8, "voicing_decay": -35, "comp_amount": 50}
+        expected |= {"fx_drive": 0, "fx_treble": 0}
+        self.assertLessEqual(expected.items(), params.items())
+        self.assertEqual(len(warnings), 2)
+
     def test_es1(self):
         # Sub Boom, with a pitch envelope, and vibrato from the modulation wheel
         values = [0, 0, 0, 0, -125, 50, 100, 25, 2000, 1, 12.5, 125, 0, 0, 10, 20, 1]

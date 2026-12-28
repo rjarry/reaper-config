@@ -107,25 +107,41 @@ def evd6(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     switches, the wah and the modulation of EVD6.
     """
     v = plugin.values()
-    ratio = max(1, v[45])
     warnings.append("EVD6 replaced with ToneWerk, check its tone and level")
-    return [
-        tonewerk(
-            {
-                "instrument": CLAVINET,
-                "humanize": 0,
-                "voicing_decay": clamp(10 * v[8], -90, 300),
-                "fx_on": 1,
-                "fx_drive": drive(v[39]),
-                "fx_bass": 0,
-                "fx_mid": 0,
-                "fx_treble": tone(v[40]) if v[39] > 0 else 0,
-                "pan_on": 0,
-                "comp_on": int(ratio > 1),
-                "comp_amount": 100 * (1 - 1 / ratio),
-                "chorus_on": 0,
-                "phaser_on": 0,
-                "delay_on": 0,
-            }
-        )
-    ]
+    return [clavinet(decay=v[8], ratio=v[45], gain=v[39], cutoff=v[40])]
+
+
+def clav(plugin: Plugin, warnings: list[str]) -> list[Effect]:
+    """
+    EVD6 with more settings. It only plays the part of a guitar, before an amplifier:
+    leave the distortion to the latter.
+    """
+    v = plugin.values()
+    warnings.append("Clav replaced with ToneWerk, check its tone and level")
+    if v[50] > 0:
+        warnings.append("drive of Clav ignored")
+    return [clavinet(decay=v[9], ratio=v[49])]
+
+
+def clavinet(
+    decay: float, ratio: float, gain: float = 0, cutoff: float = 10000
+) -> Effect:
+    ratio = max(1, ratio)
+    return tonewerk(
+        {
+            "instrument": CLAVINET,
+            "humanize": 0,
+            "voicing_decay": clamp(10 * decay, -90, 300),
+            "fx_on": 1,
+            "fx_drive": drive(gain),
+            "fx_bass": 0,
+            "fx_mid": 0,
+            "fx_treble": tone(cutoff) if gain > 0 else 0,
+            "pan_on": 0,
+            "comp_on": int(ratio > 1),
+            "comp_amount": 100 * (1 - 1 / ratio),
+            "chorus_on": 0,
+            "phaser_on": 0,
+            "delay_on": 0,
+        }
+    )
