@@ -21,7 +21,16 @@ from logic2reaper import (
     projectdata,
     rpp,
 )
-from logic2reaper.song import TICKS, AudioItem, MidiItem, Note, Plugin, Song, Track
+from logic2reaper.song import (
+    TICKS,
+    AudioItem,
+    Effect,
+    MidiItem,
+    Note,
+    Plugin,
+    Song,
+    Track,
+)
 
 
 def record(tag: str, cls: int, idx: int, payload: bytes, ordinal: int = 0) -> bytes:
@@ -802,6 +811,20 @@ class CompressorsTest(unittest.TestCase):
     def test_silver(self):
         (params,), _ = self.convert("SilvComp", self.logic(-20, 2, 10, 50))
         self.assertEqual(params["digital_output"], 8)
+
+    def test_blockfish(self):
+        def convert(*knobs: float) -> list[Effect]:
+            data = bytes(12) + b"".join(
+                struct.pack(">If", i, v) for i, v in enumerate(knobs)
+            )
+            plugin = Plugin(0, "blockfish", "", "DFP!", plistlib.dumps({"data": data}))
+            return compressors.convert(plugin, [])
+
+        (clipper,) = convert(0, 50, 0, 75)
+        self.assertEqual(clipper.sliders, [6, 0])
+        optical, clipper = convert(50, 50, 1, 25)
+        self.assertEqual(optical.name, compressors.multi_comp({}).name)
+        self.assertEqual(clipper.sliders, [0, 0])
 
     def test_logic_limiter(self):
         values = [-20, 2, 10, 50, 0, 0.5, 0, 2, 0, 0, 0, -3, 1] + [0] * 11 + [80]

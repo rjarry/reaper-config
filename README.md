@@ -117,6 +117,9 @@ Fairchild become Unfairboy 067. The ratio of RVox and the threshold of MJUC jr a
 guesses. UAD plugins only store the position of the knobs, so set their levels by
 ear.
 
+blockfish becomes the soft clipper of REAPER, since its output is saturated. Multi-Comp
+comes first if it also compresses, with estimated levels.
+
 Gates become ReaGate, including the one of RVox which is approximate. C1 becomes "Band
 dynamics" when it only works on one band. That effect is in `config/effects`, REAPER
 only finds it after `make install`.

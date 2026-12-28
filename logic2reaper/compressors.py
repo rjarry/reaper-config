@@ -271,6 +271,39 @@ def mjuc(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     return [unfairboy(params)]
 
 
+def blockfish(plugin: Plugin, warnings: list[str]) -> list[Effect]:
+    """
+    All knobs go from 0 to 100, the response and the output are neutral at 50. The
+    output is saturated. Its gain was measured on the bounce of a song, the rest is
+    an estimate.
+    """
+    data = properties(plugin)["data"]
+    compression, response, optical, output = (
+        struct.unpack_from(">f", data, 16 + 8 * i)[0] for i in range(4)
+    )
+    boost = 12 * (output - 50) / 50
+    effects = []
+    if compression:
+        warnings.append(f"levels of {plugin.name} are approximate")
+        threshold, ratio = -0.3 * compression, 1 + compression / 25
+        gain = min(0, boost)
+        if optical:
+            params = {
+                "mode": OPTO,
+                "opto_peak_reduction": compression,
+                "opto_gain": 50 + (makeup(threshold, ratio) + gain) / 0.8,
+                "oversampling": 0,
+            }
+            effects.append(multi_comp(params))
+        else:
+            speed = 10 ** ((response - 50) / 50)
+            gain += makeup(threshold, ratio)
+            effects.append(digital(threshold, ratio, 10 * speed, 150 * speed, gain))
+    clipper = [max(0, min(9, boost)), 0]
+    effects.append(Effect("JS: Soft Clipper", "schwa/soft_clipper", sliders=clipper))
+    return effects
+
+
 # The plugins of UAD only store the position of the knobs, from 0 to 1. The levels
 # below are estimates.
 
@@ -337,6 +370,7 @@ CONVERTERS: dict[str, Callable[[Plugin, list[str]], list[Effect]]] = {
     "C1 gate": c1,
     "RVox": vox,
     "MJUCjr": mjuc,
+    "blockfish": blockfish,
     "UAD 1176LN": fet,
     "UAD LA2A": opto,
     "UAD Fairch": fairchild,
