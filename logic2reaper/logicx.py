@@ -3,7 +3,9 @@ Convert the records of a Logic Pro X song into the neutral song model.
 """
 
 import math
+import os
 import re
+import struct
 from collections import Counter
 from pathlib import Path
 
@@ -19,7 +21,7 @@ from .projectdata import (
     u16,
     u32,
 )
-from .song import AudioItem, MidiItem, Note, Plugin, Song, Track
+from .song import TICKS, AudioItem, MidiItem, Note, Plugin, Song, Track
 
 ARRANGE = (0x17, 1)
 TEMPO = (0x03, 0)
@@ -81,6 +83,29 @@ def fader(coarse: int, precise: int) -> float:
     if precise >> 24 != coarse:
         precise = coarse << 24
     return (precise / (UNITY << 24)) ** 2
+
+
+def read_apple_loop(path: str) -> tuple[int, int] | None:
+    """
+    Read the number of frames and beats of an AIFF file with the data of an Apple Loop,
+    which Logic plays at the tempo of the song.
+    """
+    if not os.path.isfile(path):
+        return None
+    frames = beats = 0
+    with open(path, "rb") as f:
+        if f.read(12)[:4] != b"FORM":
+            return None
+        while len(head := f.read(8)) == 8:
+            kind, size = struct.unpack(">4sI", head)
+            end = f.tell() + size + size % 2
+            if kind == b"COMM":
+                (frames,) = struct.unpack(">2xI", f.read(6))
+            elif kind == b"basc":
+                count, loop = struct.unpack(">4xI8xH", f.read(18))
+                beats = count if loop == 1 else 0  # or it is played once, as it is
+            f.seek(end)
+    return (frames, beats) if frames and beats else None
 
 
 class Importer:
@@ -413,7 +438,12 @@ class Importer:
         name, rate = self.files[index]
         if index not in self.paths:
             self.paths[index] = self.find_audio(name)
-        length = u32(region, 0x16) / rate
+        speed = 1.0
+        if apple_loop := read_apple_loop(self.paths[index]):
+            frames, beats = apple_loop
+            seconds = self.song.seconds(tick + beats * TICKS) - self.song.seconds(tick)
+            speed = frames / rate / seconds
+        length = u32(region, 0x16) / rate / speed
         if end != END:
             limit = self.song.seconds(end) - self.song.seconds(tick)
             length = min(length, limit)
@@ -426,6 +456,7 @@ class Importer:
             length=length,
             name=pstr(region, 0x4A),
             path=self.paths[index],
+            speed=speed,
             gain=s8(ev, 0x34) + tenths / 10,
             fade_in=(u32(ev, 0x4C) & 0xFFFFFF) / 1000,
             fade_out=(u32(ev, 0x48) & 0xFFFFFF) / 1000,

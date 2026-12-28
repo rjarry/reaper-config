@@ -357,6 +357,21 @@ class LogicxTest(unittest.TestCase):
         self.assertEqual((item.color, track.color), (0x852F16, 0x852F16))
         self.assertEqual(item.notes, [Note(480, 240, 3, 62, 80)])
 
+    def test_apple_loop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "loop.aiff")
+            for loop, expected in (1, (70560, 4)), (0, None):
+                basc = struct.pack(">2I5H", 1, 4, 0, 3, 4, 4, loop)
+                data = b"FORM" + bytes(4) + b"AIFF"
+                data += b"odd " + struct.pack(">I", 3) + bytes(4)
+                data += b"basc" + struct.pack(">I", len(basc)) + basc
+                data += b"COMM" + struct.pack(">IHI", 18, 2, 70560) + bytes(12)
+                path.write_bytes(data)
+                self.assertEqual(logicx.read_apple_loop(str(path)), expected)
+            path.write_bytes(b"RIFF")
+            self.assertIsNone(logicx.read_apple_loop(str(path)))
+        self.assertIsNone(logicx.read_apple_loop("missing.aiff"))
+
     def test_truncated(self):
         with self.assertRaises(ValueError):
             projectdata.parse(project()[:-4])
@@ -953,6 +968,13 @@ class CompressorsTest(unittest.TestCase):
 
 
 class RppTest(unittest.TestCase):
+    def test_speed(self):
+        song = Song("s", [(0, 155.0)], [(0, 4, 4)])
+        item = AudioItem(0, 0, 3.0, "x", "/x.aiff", speed=1.25, loop=9600)
+        lines = rpp.write_item(song, item)
+        self.assertIn("LENGTH 3.750000000000", lines)  # of the source
+        self.assertIn("PLAYRATE 1.250000000000 1 0 -1 0 0.0025", lines)
+
     def test_write(self):
         midi = MidiItem(
             3840, 960, 'a "b"', [Note(480, 960, 0, 60, 80, mute=True)], color=0x123456

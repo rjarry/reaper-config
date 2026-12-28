@@ -42,7 +42,7 @@ def audio_source(item: AudioItem) -> list[str]:
         kind = "MP3" if item.path.lower().endswith(".mp3") else "VIDEO"
     lines = [f"<SOURCE {kind}", f"FILE {quote(item.path)}", ">"]
     if item.loop:
-        section = ["<SOURCE SECTION", f"LENGTH {item.length:.12f}"]
+        section = ["<SOURCE SECTION", f"LENGTH {item.length * item.speed:.12f}"]
         section += [f"STARTPOS {item.offset:.12f}", "OVERLAP 0"]
         lines = section + lines + [">"]
     return lines
@@ -57,12 +57,12 @@ def write_item(song: Song, item: MidiItem | AudioItem) -> list[str]:
             length = max([length] + [n.tick + n.length for n in item.notes])
         source = midi_source(item, length)
         seconds = song.seconds(item.tick + length) - start
-        offset = 0.0
+        offset, speed = 0.0, 1.0
         gain, fade_in, fade_out = 0.0, 0.0, 0.0
     else:
         source = audio_source(item)
         seconds = item.length
-        offset = 0.0 if item.loop else item.offset
+        offset, speed = 0.0 if item.loop else item.offset, item.speed
         gain, fade_in, fade_out = item.gain, item.fade_in, item.fade_out
     if item.loop:
         seconds = song.seconds(item.tick + item.loop) - start
@@ -77,6 +77,8 @@ def write_item(song: Song, item: MidiItem | AudioItem) -> list[str]:
         f"NAME {quote(item.name)}",
         f"VOLPAN 1 0 {10 ** (gain / 20):.8f} -1",
         f"SOFFS {offset:.12f}",
+        # keep the pitch, with the default algorithm of REAPER
+        *([] if speed == 1 else [f"PLAYRATE {speed:.12f} 1 0 -1 0 0.0025"]),
         *([] if item.color is None else [f"COLOR {CUSTOM | item.color} B"]),
         *source,
         ">",

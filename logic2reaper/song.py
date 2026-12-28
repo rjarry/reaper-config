@@ -35,10 +35,11 @@ class MidiItem:
 @dataclass
 class AudioItem:
     tick: float
-    offset: float  # seconds
+    offset: float  # seconds of the file
     length: float  # seconds
     name: str
     path: str
+    speed: float = 1.0
     gain: float = 0.0  # dB
     fade_in: float = 0.0  # seconds
     fade_out: float = 0.0  # seconds
