@@ -1,6 +1,7 @@
 REAPER_DIR ?= $(HOME)/.config/REAPER
 PLUGINS = $(REAPER_DIR)/UserPlugins
 THEMES = $(REAPER_DIR)/ColorThemes
+TEMPLATES = $(REAPER_DIR)/TrackTemplates
 SCRIPTS = $(REAPER_DIR)/Scripts
 EFFECTS = $(REAPER_DIR)/Effects
 SWS = $(PLUGINS)/reaper_sws-x86_64.so
@@ -41,6 +42,7 @@ $(GUITAR): sha256 = 7ab2a4551bb8847342d6fd10cc56e0642fcaf43f3be8d665269c4dc9bfbb
 .PHONY: all
 all:
 	@echo "usage: make install [SONGS=folder] [SAMPLES=folder]"
+	@echo "       make templates"
 	@echo "       make library EXS24=folder"
 	@echo "       make test"
 
@@ -54,8 +56,8 @@ check-folders:
 	$(if $(SONGS),,$(error set SONGS to the folder of your REAPER projects))
 	$(if $(SAMPLES),,$(error set SAMPLES to the folder of your SFZ instruments))
 
-# The key map, the scripts and the effects are symlinks: changes made in REAPER end up
-# here.
+# The key map, the scripts, the effects and the track templates are symlinks: changes
+# made in REAPER end up here.
 .PHONY: install
 install: check-folders check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN)
 	mkdir -p $(HOME)/.local/share/reaper/backups
@@ -72,8 +74,16 @@ install: check-folders check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN)
 	ln -sfn $(CURDIR)/config/scripts $(SCRIPTS)/reaper-config
 	mkdir -p $(EFFECTS)
 	ln -sfn $(CURDIR)/config/effects $(EFFECTS)/reaper-config
+	mkdir -p $(TEMPLATES)
+	ln -sfn $(CURDIR)/config/templates $(TEMPLATES)/reaper-config
+	python3 -B -m logic2reaper.templates restore config/templates
 	[ $(SCRIPTS)/__startup.lua -ef config/scripts/__startup.lua ] || \
 		ln -s --backup=numbered $(CURDIR)/config/scripts/__startup.lua $(SCRIPTS)/__startup.lua
+
+# write the copies of the track templates that git tracks
+.PHONY: templates
+templates:
+	python3 -B -m logic2reaper.templates strip config/templates
 
 $(SWS) $(JS): | check-closed
 	mkdir -p $(@D)

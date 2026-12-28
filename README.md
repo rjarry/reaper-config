@@ -62,6 +62,8 @@ folder):
     selected items.
 - The effects of `config/effects`, used by the converted songs, are linked in
   the `Effects` folder.
+- The track templates of `config/templates` are linked in the `TrackTemplates`
+  folder, see below.
 - `reaper-kb.ini`, where REAPER stores custom keyboard and mouse wheel
   shortcuts, becomes a symlink to the one in `config/`. Changes made in the
   REAPER action list then show up in `git diff`. An existing file is renamed to
@@ -337,6 +339,33 @@ Two things are guesses, compare with Logic when in doubt: how the volume follows
 the velocity (`amp_velcurve_1` in the SFZ files) and the envelope times.
 Filters, glide, unison, random selection, conditional groups and the modulation
 matrix (including vibrato with the modulation wheel) are not converted.
+
+## Track templates
+
+`config/templates` has instruments of the library with their effects, ready to
+insert from the `reaper-config` menu of the track templates:
+
+- `drums_funk` and `drums_metal`: compressor, equalizer and reverb
+- `bass_funk` (finger), `bass_metal` (pick, through an amplifier) and
+  `bass_electro`
+- `guitar_clean`, `guitar_blues`, `guitar_crunch`, `guitar_metal_rhythm` and
+  `guitar_metal_lead`: the raw guitar through different amplifiers
+- `guitar_nylon`
+
+To change one, save the track over it (Save tracks as track template), in the
+`reaper-config` folder. The `.RTrackTemplate` files that REAPER uses contain the
+captures of TONE3000, which cannot be redistributed, and git ignores them. Write
+their versioned copies without the captures, then commit them:
+
+```
+make templates
+```
+
+This fails if a capture is not in one of the presets of TONE3000: save it there
+first. `make install` creates the templates that do not exist from these copies,
+with the captures of the presets. It never replaces an existing one: delete the
+`.RTrackTemplate` file to go back to the versioned copy. To remove a template,
+delete both files.
 
 ## Plugin packages
 

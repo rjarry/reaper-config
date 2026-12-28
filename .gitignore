@@ -1,2 +1,4 @@
 __pycache__/
 *.py[co]
+# they contain captures of TONE3000 that cannot be redistributed
+config/templates/*.RTrackTemplate

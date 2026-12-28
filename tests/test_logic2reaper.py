@@ -23,6 +23,7 @@ from logic2reaper import (
     rpp,
     samplers,
     septima,
+    templates,
 )
 from logic2reaper.song import (
     TICKS,
@@ -1263,6 +1264,23 @@ class SamplersTest(unittest.TestCase):
             effects.convert_song(song)
         names = [[e.name.split()[1] for e in t.effects] for t in song.tracks]
         self.assertEqual(names, [["TONE3000"], ["TONE3000"], []])
+
+
+class TemplatesTest(unittest.TestCase):
+    def test_captures(self):
+        known = {b"\1\2": b"\x08" + bytes(300)}
+        model = {"modelId": b"\1\2", "data": known[b"\1\2"]}
+        chain = amps.Tree("ChainSnapshot", {}, [amps.Tree("CachedModel", model, [])])
+        with mock.patch.object(amps, "load", return_value=(chain, {"inputLevel": 0.5})):
+            effect = amps.capture("x", "clean", 5, [])
+        text = "\n".join(["<TRACK", *rpp.write_plugin(effect), ">", ""])
+        stripped = templates.strip(text, known)
+        self.assertLess(len(stripped), len(text) - 300)
+        self.assertEqual(templates.restore(stripped, known), text)
+        with self.assertRaises(ValueError):
+            templates.strip(text, {})
+        with self.assertRaises(ValueError):
+            templates.restore(stripped, {})
 
 
 class RppTest(unittest.TestCase):

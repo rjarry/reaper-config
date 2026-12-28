@@ -88,6 +88,13 @@ def double(value: float) -> bytes:
     return b"\x04" + struct.pack("<d", value)
 
 
+def read(path: Path) -> Tree:
+    data = path.read_bytes()
+    if data[:4] != b"T3KH":
+        raise ValueError(f"unknown format of {path}")
+    return Reader(data, 8 + struct.unpack_from("<I", data, 4)[0]).tree()
+
+
 def load(name: str) -> tuple[Tree, dict[str, float]]:
     """
     Return the chain of a preset, which includes the captures, and its parameters.
@@ -98,10 +105,7 @@ def load(name: str) -> tuple[Tree, dict[str, float]]:
         path = PRESETS / f"Factory/{FACTORY[name]}.t3kpreset"
     if not path.exists():
         raise ValueError(f"{path} not found")
-    data = path.read_bytes()
-    if data[:4] != b"T3KH":
-        raise ValueError(f"unknown format of {path}")
-    preset = Reader(data, 8 + struct.unpack_from("<I", data, 4)[0]).tree()
+    preset = read(path)
     params = {}
     for param in preset.child("Params").children:
         name = param.values["id"][1:-1].decode()
