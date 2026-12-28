@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import effects, exs2sfz, library, logicx, rpp
+from . import collect, effects, exs2sfz, library, logicx, rpp
 from .song import Song
 
 
@@ -29,7 +29,7 @@ def main():
     parser.add_argument(
         "output",
         type=Path,
-        help="new .rpp file",
+        help="new .rpp file, or folder for the project, its audio files and a report",
     )
     parser.add_argument(
         "-s",
@@ -46,8 +46,14 @@ def main():
     if files:
         exs2sfz.convert_song(song, library.LIBRARY, files)
     effects.convert_song(song, files)
-    with open(args.output, "x", encoding="utf-8") as f:
-        f.write(rpp.write(song))
+    if args.output.suffix == ".rpp":
+        with open(args.output, "x", encoding="utf-8") as f:
+            f.write(rpp.write(song))
+    else:
+        collect.locate(song, files)
+        collect.collect(song, args.output)
+        text = "\n".join([f"converted from {args.song}", *report(song)])
+        (args.output / "report.txt").write_text(text + "\n")
     print("\n".join(report(song)), file=sys.stderr)
 
 

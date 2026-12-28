@@ -163,6 +163,19 @@ Not converted yet:
 - fade and crossfade shapes
 - automation of the other plugins
 
+### Song folders
+
+When the output is not a `.rpp` file but a new folder, the audio files are copied to it and
+the project uses relative paths, so the folder can be moved. The files that are missing next
+to the song are searched by name in the folders of `-s`:
+
+```
+python3 -m logic2reaper -s ~/samples "My Song.logic" /media/nas/audio/songs/jazz/my_song
+```
+
+This creates `my_song.rpp`, `audio/` and `report.txt`, which has the warnings and the
+replaced plugins.
+
 ### EXS24 tracks
 
 With `-s`, a folder where EXS24 instruments and their samples are searched in
