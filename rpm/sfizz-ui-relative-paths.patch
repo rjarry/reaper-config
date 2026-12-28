@@ -1,0 +1,65 @@
+Store the instruments in projects relative to the SFZ folder of the user.
+
+diff --git a/plugins/clap/ClapPlugin.cpp b/plugins/clap/ClapPlugin.cpp
+index 2b4c92fa4327..a6d7239f3062 100644
+--- a/plugins/clap/ClapPlugin.cpp
++++ b/plugins/clap/ClapPlugin.cpp
+@@ -619,6 +619,8 @@ bool ClapPlugin::stateSave(const clap_ostream* stream) noexcept
+             controllers.emplace_back(static_cast<int>(cc), value);
+     }
+     storeValues(session);
++    for (std::string& file : session.state.files)
++        file = sessionPath(file);
+ 
+     const std::string data = session.serialize();
+     for (size_t done = 0; done < data.size();) {
+diff --git a/plugins/platform/LocateFile.cpp b/plugins/platform/LocateFile.cpp
+index 0b26c84878dc..eb5237d7b7ce 100644
+--- a/plugins/platform/LocateFile.cpp
++++ b/plugins/platform/LocateFile.cpp
+@@ -32,6 +32,11 @@ void locateFile(std::string& file)
+         const fs::path path = utf8ToPath(file);
+         std::error_code ec;
+         fs::path found;
++        const auto root = SfizzPaths::getSfzConfigDefaultPath();
++        if (path.is_relative() && root && fs::is_regular_file(*root / path, ec)) {
++            file = pathToUtf8(*root / path);
++            return;
++        }
+         if (!fs::is_regular_file(path, ec) && SfzFileScan::getInstance().locateRealFile(targetOfLink(path), found))
+             file = pathToUtf8(found);
+     } catch (const std::exception&) {
+@@ -39,4 +44,20 @@ void locateFile(std::string& file)
+     }
+ }
+ 
++std::string sessionPath(const std::string& file)
++{
++    try {
++        const auto root = SfizzPaths::getSfzConfigDefaultPath();
++        const fs::path path = utf8ToPath(file);
++        if (!root || !path.is_absolute())
++            return file;
++        const fs::path relative = path.lexically_relative(*root);
++        if (relative.empty() || *relative.begin() == "..")
++            return file;
++        return pathToUtf8(relative);
++    } catch (const std::exception&) {
++        return file;
++    }
++}
++
+ } // namespace sfizz2
+diff --git a/plugins/platform/LocateFile.h b/plugins/platform/LocateFile.h
+index 300213b0f7b5..b2bc6ac9b7aa 100644
+--- a/plugins/platform/LocateFile.h
++++ b/plugins/platform/LocateFile.h
+@@ -14,4 +14,8 @@ namespace sfizz2 {
+ /// found. This header stays in C++17, since the LV2 plugin includes it.
+ void locateFile(std::string& file);
+ 
++/// How a session names this file: relative to the SFZ folder of the user if it is
++/// inside, so that the folder can move. `locateFile` does the opposite.
++std::string sessionPath(const std::string& file);
++
+ } // namespace sfizz2
