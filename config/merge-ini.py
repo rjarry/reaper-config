@@ -24,7 +24,7 @@ def parse(lines: Iterable[str]) -> Prefs:
         if m := re.fullmatch(r"\[(.+)\]", line):
             section = m[1]
             prefs.setdefault(section, {})
-        elif "=" in line:
+        elif "=" in line and not line.startswith("#"):
             key, value = line.split("=", 1)
             prefs[section][key] = value
     return prefs

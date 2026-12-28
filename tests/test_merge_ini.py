@@ -16,6 +16,10 @@ class MergeTest(unittest.TestCase):
         new = "[a]\nX=1 // note\ny=9\nz=5\n\n[b]\ny=3\n\n[c]\nk=v\n"
         self.assertEqual(self.merge(old, "[a]\ny=9\nz=5\n[c]\nk=v\n"), new)
 
+    def test_comments(self):
+        prefs = "# vim: ft=dosini\n\n[a]\n# y=1\ny=#9\n"
+        self.assertEqual(self.merge("", prefs), "[a]\ny=#9\n")
+
     def test_empty(self):
         self.assertEqual(self.merge("", "[a]\ny=9\n"), "[a]\ny=9\n")
 
