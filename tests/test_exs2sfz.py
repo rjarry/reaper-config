@@ -72,9 +72,10 @@ def instrument(order: str, flag: int = 0) -> bytes:
 class Exs2SfzTest(unittest.TestCase):
     def test_convert(self):
         for order, flag in (("<", 0), (">", 0), (">", 0x8000)):
-            with self.subTest(
-                order=order, flag=flag
-            ), tempfile.TemporaryDirectory() as t:
+            with (
+                self.subTest(order=order, flag=flag),
+                tempfile.TemporaryDirectory() as t,
+            ):
                 tmp = Path(t).resolve()
                 for name in ("Kit A", "Kit B"):
                     (tmp / name).mkdir()

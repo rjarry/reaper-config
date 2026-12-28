@@ -9,6 +9,7 @@ objects hold the same data as the records of Logic Pro X.
 """
 
 import struct
+from itertools import pairwise
 from typing import Any, NamedTuple
 
 from .projectdata import END, Record
@@ -67,7 +68,7 @@ class Legacy:
         self.start = starts[-1]  # of the objects, a pointer there is null
         if starts != sorted(starts) or self.start > len(data):
             raise ValueError("invalid directory")
-        self.tables = list(zip(starts, starts[1:]))
+        self.tables = list(pairwise(starts))
 
     def fields(self, fmt: str, offset: int) -> tuple[Any, ...]:
         return struct.unpack_from(self.order + fmt, self.data, offset)

@@ -6,6 +6,7 @@ modulations come from its manual.
 """
 
 import math
+from itertools import pairwise
 
 from .song import Effect, Plugin
 from .synths import (
@@ -57,7 +58,7 @@ def pitch(amount: float) -> float:
     Semitones of a pitch modulation, from the table in the manual.
     """
     steps = [(0, 0), (0.08, 0.1), (0.2, 0.5), (0.28, 1), (0.36, 2), (0.76, 12), (1, 36)]
-    for (a, low), (b, high) in zip(steps, steps[1:]):
+    for (a, low), (b, high) in pairwise(steps):
         if abs(amount) <= b:
             break
     return math.copysign(low + (abs(amount) - a) * (high - low) / (b - a), amount)
@@ -231,8 +232,8 @@ def soft_attack(patch: Patch, name: str, v: list[float]):
 
 def mix(height: float, side: float) -> tuple[float, float, float]:
     """
-    Levels of the oscillators from the position in a triangle that has a height of 1. The
-    third one is at its top, the others at both ends of the opposite side.
+    Levels of the oscillators from the position in a triangle that has a height of 1.
+    The third one is at its top, the others at both ends of the opposite side.
     """
     length = 2 / math.sqrt(3)
     first = (side - length / 2 * (1 - height)) / length

@@ -70,7 +70,7 @@ def file_slug(path: Path) -> str:
 def category(source: Path) -> str:
     for part in source.stem, *reversed(source.parts[:-1]):
         for name, pattern in CATEGORIES.items():
-            if re.search(pattern, part, re.I):
+            if re.search(pattern, part, re.IGNORECASE):
                 return name
     return "misc"
 
@@ -135,7 +135,7 @@ def flatten(source: Path, root: Path) -> str:
         r'^#include "([^"]+)".*$',
         lambda m: flatten(root / PureWindowsPath(m[1]).as_posix(), root),
         source.read_text(encoding="utf-8", errors="surrogateescape"),
-        flags=re.M,
+        flags=re.MULTILINE,
     )
 
 
@@ -144,7 +144,7 @@ def collect(source: Path, target: Path):
     Copy an instrument of a free library with its samples and its license.
     """
     text = flatten(source, source.parent)
-    pattern = re.compile(r"(?<=\bsample=)\S.*?(?=\s+\w+=|\s*//|\s*$)", re.M)
+    pattern = re.compile(r"(?<=\bsample=)\S.*?(?=\s+\w+=|\s*//|\s*$)", re.MULTILINE)
 
     def find(m: re.Match) -> Path:
         path = source.parent / PureWindowsPath(m[0]).as_posix()
@@ -159,7 +159,9 @@ def collect(source: Path, target: Path):
         copy(sample, target.parent / "samples" / name)
     for folder in source.parents:
         notices = [
-            p for p in folder.iterdir() if re.match("licen|readme", p.name, re.I)
+            p
+            for p in folder.iterdir()
+            if re.match("licen|readme", p.name, re.IGNORECASE)
         ]
         if notices:
             break

@@ -2,6 +2,9 @@
 Replace FM7 with Six Sines.
 """
 
+# use() is only called by the iteration that defines it
+# ruff: noqa: B023
+
 import itertools
 import math
 import struct

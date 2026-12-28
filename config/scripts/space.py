@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Send the space bar to the main window of REAPER when a plugin window is focused.
 

@@ -106,7 +106,8 @@ def reaeq(bands: list[tuple], gain: float) -> Effect:
 
 def reaverb(path: str, dry: float, wet: float) -> Effect:
     """
-    Convolution with an audio file. A relative path starts from the folder of the project.
+    Convolution with an audio file. A relative path starts from the folder of the
+    project.
     """
     # pre-reverb, FFT size, width, pan, latency modes and version
     state = struct.pack("<I8fI", 0xC1100000, wet, dry, 0, 1, 1, 0.5, 1, 1, 0x40000000)

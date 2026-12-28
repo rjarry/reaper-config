@@ -5,8 +5,8 @@ Replace compressors with the Multi-Comp and Unfairboy VST3 plugins.
 import math
 import plistlib
 import struct
-from xml.etree import ElementTree
 from collections.abc import Callable
+from xml.etree import ElementTree
 
 from . import cockos
 from .song import Effect, Plugin, vst3
@@ -17,7 +17,16 @@ OPTO, VCA, STUDIO_FET, DIGITAL, MULTIBAND = 0, 2, 4, 6, 7
 VINTAGE = 2
 
 # position of the settings of the Compressor of Logic
-LOOK = "threshold ratio attack release gain knee auto_release auto_gain".split()
+LOOK = [
+    "threshold",
+    "ratio",
+    "attack",
+    "release",
+    "gain",
+    "knee",
+    "auto_release",
+    "auto_gain",
+]
 LIMITER, SIDE_CHAIN_FILTER, MIX = slice(11, 13), 15, 24
 
 

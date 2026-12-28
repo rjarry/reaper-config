@@ -14,11 +14,24 @@ FILE = "Septima.vst3"
 PLUGIN_ID = 1384197867
 CLASS_ID = "ABCDEF019182FAEB43686D685370746D"
 
-FIELDS = (
-    "reverbTime size preDelay diffusion density modulation rolloff highTime "
-    "highCrossover lowTime lowCrossover subCut earlyMix reverbMix earlyRolloff "
-    "earlySelect"
-).split()
+FIELDS = [
+    "reverbTime",
+    "size",
+    "preDelay",
+    "diffusion",
+    "density",
+    "modulation",
+    "rolloff",
+    "highTime",
+    "highCrossover",
+    "lowTime",
+    "lowCrossover",
+    "subCut",
+    "earlyMix",
+    "reverbMix",
+    "earlyRolloff",
+    "earlySelect",
+]
 # factory presets of Septima
 HALL = (1.8, 23, 24, 6, 3, 4, 6000, 0.75, 3600, 1.2, 800, -10, 10, 20, 8800, 17)
 CHURCH = (3.2, 11, 0, 5, 3, 0, 5600, 0.5, 2400, 1.3, 640, -6, 17, 20, 12000, 15)
@@ -143,7 +156,7 @@ def other(plugin: Plugin, warnings: list[str]) -> Effect:
     """
     Reverbs of other vendors, always on a bus in my songs.
     """
-    warnings.append(f"settings of {plugin.name.split(" (")[0]} ignored")
+    warnings.append(f"settings of {plugin.name.split(' (')[0]} ignored")
     space = HALL if plugin.name == "Native Re" else ROOM
     return effect(dict(zip(FIELDS, space)) | levels(0, 1))
 
@@ -191,6 +204,5 @@ def state(params: dict[str, float]) -> bytes:
 
 
 def effect(params: dict[str, float]) -> Effect:
-    return vst3(
-        NAME, FILE, PLUGIN_ID, CLASS_ID, state(params), inputs=4
-    )  # with the side-chain
+    # the inputs include the side chain
+    return vst3(NAME, FILE, PLUGIN_ID, CLASS_ID, state(params), inputs=4)

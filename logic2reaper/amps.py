@@ -1,5 +1,6 @@
 """
-Replace amplifiers and distortion pedals with TONE3000, using presets saved in that plugin.
+Replace amplifiers and distortion pedals with TONE3000, using presets saved in that
+plugin.
 """
 
 import re
@@ -111,9 +112,11 @@ def load(name: str) -> tuple[Tree, dict[str, float]]:
 
 
 def tone(plugin: Plugin, track: str, model: int) -> str:
-    if re.search("bass", track, re.I):
+    if re.search("bass", track, re.IGNORECASE):
         return "bass"
-    if model in LEAD or re.search("lead|solo|kirk", f"{track} {plugin.preset}", re.I):
+    if model in LEAD or re.search(
+        "lead|solo|kirk", f"{track} {plugin.preset}", re.IGNORECASE
+    ):
         return "lead"
     return "rhythm" if model in RHYTHM else "clean"
 
@@ -143,7 +146,7 @@ def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
             if gain <= 0:
                 return []
         case _:
-            name = "bass" if re.search("bass", track, re.I) else "overdrive"
+            name = "bass" if re.search("bass", track, re.IGNORECASE) else "overdrive"
             gain = plugin.values()[0] / 5  # from 0 to 50 dB
     return [capture(plugin.name, name, gain, warnings)]
 

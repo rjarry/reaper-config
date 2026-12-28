@@ -17,7 +17,9 @@ def parameters(plugin: Plugin) -> dict[str, float]:
     Return the numbers between 0 and 1 of the first component that has each name. All
     fields start with the same magic.
     """
-    found = re.search(rb"<key>vstdata</key>\s*<data>(.*?)</data>", plugin.data, re.S)
+    found = re.search(
+        rb"<key>vstdata</key>\s*<data>(.*?)</data>", plugin.data, re.DOTALL
+    )
     if not found:
         raise ValueError("settings not found")
     state = base64.b64decode(found[1])
@@ -25,7 +27,7 @@ def parameters(plugin: Plugin) -> dict[str, float]:
     limits = re.escape(struct.pack("<2f", 0, 1))
     params: dict[str, float] = {}
     for name, value in re.findall(
-        rb"(\w{2,6})" + magic + limits + magic + rb"(.{4})", state, re.S
+        rb"(\w{2,6})" + magic + limits + magic + rb"(.{4})", state, re.DOTALL
     ):
         params.setdefault(name.decode(), struct.unpack("<f", value)[0])
     return params

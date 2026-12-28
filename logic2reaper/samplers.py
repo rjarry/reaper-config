@@ -63,7 +63,6 @@ SUPERIOR = (
     (127, 51),
 )
 
-
 MALLETS_TOP = 96  # highest note of my xylophone and marimba
 
 
@@ -73,7 +72,7 @@ def lower(name: str, notes: list[Note]) -> int:
     octaves. Return their number.
     """
     top = max((note.pitch for note in notes), default=0)
-    if not re.match("xylophone|marimba", name, re.I) or top <= MALLETS_TOP:
+    if not re.match("xylophone|marimba", name, re.IGNORECASE) or top <= MALLETS_TOP:
         return 0
     octaves = math.ceil((top - MALLETS_TOP) / 12)
     for note in notes:

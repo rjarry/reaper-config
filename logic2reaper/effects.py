@@ -93,7 +93,9 @@ def convert(
         case "Gain" if plugin.vendor == "EMAG":
             return [cockos.gain(plugin, warnings)]
         # the capture of a guitar cabinet would remove their treble
-        case "Dist" | "Distortion" if re.search(r"drum|snare|kick|\bvx\b", track, re.I):
+        case "Dist" | "Distortion" if re.search(
+            r"drum|snare|kick|\bvx\b", track, re.IGNORECASE
+        ):
             return cockos.distortion(plugin)
         case "SubBass" | "subBASS":
             return [subbass(plugin)]
@@ -214,14 +216,14 @@ def lower_octave(notes: list[Note]):
         note.pitch = max(0, note.pitch - 12)
 
 
-def convert_song(song: Song, files: dict[str, list[str]] = {}):
+def convert_song(song: Song, files: dict[str, list[str]] | None = None):
     tracks = song.tracks + ([song.master] if song.master else [])
     for track in tracks:
         for plugin in track.plugins:
             warnings: list[str] = []
             try:
                 effects = convert(
-                    plugin, track.name, warnings, files, song.tempos[0][1]
+                    plugin, track.name, warnings, files or {}, song.tempos[0][1]
                 )
             except (ValueError, IndexError, struct.error) as e:
                 warnings.append(f"{plugin.name} not converted, {e}")

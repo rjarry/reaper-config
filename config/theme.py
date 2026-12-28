@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Create a theme from the default one of REAPER and a list of changes.
 
@@ -44,7 +43,7 @@ def set_parameters(text: str, params: dict[str, str]) -> str:
             rf"^(define_parameter\s+{name}\s+'[^']*'\s+)\d+",
             rf"\g<1>{value}",
             text,
-            flags=re.M,
+            flags=re.MULTILINE,
         )
         if n != 1:
             raise ValueError(f"{name}: not a parameter of this theme")
@@ -130,9 +129,10 @@ def main():
     changes, src, dst = map(Path, sys.argv[1:])
     prefs = ini.parse(changes.read_text().splitlines())
     colors = {k: color(v) for k, v in prefs["color theme"].items()}
-    with zipfile.ZipFile(src) as old, zipfile.ZipFile(
-        dst, "w", zipfile.ZIP_DEFLATED
-    ) as new:
+    with (
+        zipfile.ZipFile(src) as old,
+        zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as new,
+    ):
         for name in old.namelist():
             data = old.read(name)
             if name.endswith(".ReaperTheme"):

@@ -3,6 +3,7 @@ Replace the electric pianos of Logic with ToneWerk.
 """
 
 import math
+from itertools import pairwise
 
 from .compressors import state
 from .song import Effect, Plugin, vst3
@@ -35,7 +36,7 @@ def clamp(value: float, low: float, high: float) -> float:
 def drive(gain: float) -> float:
     if gain <= 0:
         return 0
-    for (x0, y0), (x1, y1) in zip(DRIVE, DRIVE[1:]):
+    for (x0, y0), (x1, y1) in pairwise(DRIVE):
         if gain <= x1:
             break
     return y0 + (gain - x0) * (y1 - y0) / (x1 - x0)

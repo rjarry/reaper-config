@@ -939,8 +939,12 @@ class CompressorsTest(unittest.TestCase):
 
     def waves(self, *values: float) -> bytes:
         text = " ".join(map(str, values))
-        data = b"\0" * 12 + b"XXXXsetA" + f"""<PresetData Setup="SETUP_A">
+        data = (
+            b"\0" * 12
+            + b"XXXXsetA"
+            + f"""<PresetData Setup="SETUP_A">
             <Parameters Type="RealWorld">{text}</Parameters>""".encode()
+        )
         return b"header" + plistlib.dumps({"WavesData": data})
 
     def test_waves(self):
@@ -1115,8 +1119,12 @@ class EffectsTest(unittest.TestCase):
 
     def waves(self, *values: float) -> bytes:
         text = " ".join(map(str, values))
-        data = bytes(12) + b"XXXXsetA" + f"""<PresetData Setup="SETUP_A">
+        data = (
+            bytes(12)
+            + b"XXXXsetA"
+            + f"""<PresetData Setup="SETUP_A">
             <Parameters Type="RealWorld">{text}</Parameters>""".encode()
+        )
         return plistlib.dumps({"WavesData": data})
 
     def test_waves_eq(self):

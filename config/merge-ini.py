@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Set the keys of one ini file into another one, leaving everything else as is.
 

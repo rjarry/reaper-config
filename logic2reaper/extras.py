@@ -2,10 +2,8 @@
 Replace the plugins that are only used in a few songs with the effects of REAPER.
 """
 
-import math
 import struct
 
-from . import cockos
 from .compressors import waves
 from .modulation import OFF, level
 from .song import Effect, Plugin
