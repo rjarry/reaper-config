@@ -37,6 +37,8 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
   - `control-bar.lua` replaces the transport with a bar that looks like the one
     of Logic. Double-click on the position, tempo or signature to change them.
     The button on the right switches between the channel strips and the full mixer.
+  - `extension.lua` renames new projects from `.RPP`, which REAPER adds in "Save as",
+    to `.rpp`. Existing projects keep their name.
   - `inspector.lua` shows the channel strips of the selected track and its output
     in the mixer, on the left. Click on a send to show its destination instead of
     the output. This uses the mixer visibility of the tracks, which is saved in
