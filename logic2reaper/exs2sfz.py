@@ -1,5 +1,5 @@
 """
-Convert EXS24 instruments (.exs) to SFZ. The samples stay where they are.
+Convert EXS24 instruments (.exs) to SFZ, with a copy of their samples.
 """
 
 import argparse
@@ -10,12 +10,9 @@ from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import exs, sfz
+from . import exs, library, sfz
 from .song import Song
-from .substitutes import LIBRARIES, SUBSTITUTES
-
-# shared by all songs
-LIBRARY = LIBRARIES / "EXS24"
+from .substitutes import COLLECTED, DOWNLOADS, SUBSTITUTES
 
 # Instruments which sound the same in all songs, whatever their settings.
 SAME_IN_ALL_SONGS = {"drumkit diabeteman.exs"}
@@ -59,93 +56,79 @@ def find(sample: exs.Sample, files: dict[str, list[str]], source: Path) -> str |
 
 
 def convert(
-    instrument: exs.Instrument, source: Path, folder: Path, files: dict[str, list[str]]
-) -> tuple[str, list[str]]:
+    instrument: exs.Instrument, source: Path, files: dict[str, list[str]]
+) -> tuple[str, dict[Path, str], list[str]]:
     """
-    Return the text of an SFZ file for this folder and a list of warnings.
+    Return the text of an SFZ file, the name of the copy of each sample and a list of
+    warnings.
     """
-    paths = []
-    missing = []
-    for sample in instrument.samples:
-        path = find(sample, files, source.resolve())
-        if path is None:
-            missing.append(sample.name)
-        else:
-            path = os.path.relpath(path, folder.resolve())
-        paths.append(path)
+    found = [find(sample, files, source) for sample in instrument.samples]
+    copies = library.unique_names(Path(path) for path in found if path)
+    paths = [f"samples/{copies[Path(path)]}" if path else None for path in found]
     text, warnings = sfz.write(instrument, paths)
+    missing = [s.name for s, path in zip(instrument.samples, found) if not path]
     if missing:
         count = f"{len(missing)}/{len(paths)}"
         warnings.append(f"{count} samples not found: {', '.join(missing)}")
-    return text, warnings
-
-
-def write(output: Path, text: str):
-    with open(output, "x", encoding="utf-8", errors="surrogateescape") as f:
-        f.write(text)
-
-
-def store(name: str, text: str, folder: Path) -> Path:
-    """
-    Return the path of the SFZ file with this text. Create it if there is none, next
-    to the other versions of the instrument.
-    """
-    path = folder / f"{name}.sfz"
-    version = 1
-    while path.exists():
-        if path.read_bytes() == text.encode(errors="surrogateescape"):
-            return path
-        version += 1
-        path = folder / f"{name} version {version}.sfz"
-    write(path, text)
-    return path
+    return text, copies, warnings
 
 
 def convert_file(
-    source: Path, params: dict[int, int], library: Path, files: dict[str, list[str]]
+    source: Path,
+    top: Path,
+    files: dict[str, list[str]],
+    song: str = "",
+    params: dict[int, int] | None = None,
 ) -> tuple[Path, list[str]]:
     """
     Convert an instrument, and the version of it which has the parameters of a song
     if there are any. Return the path of the latter and a list of warnings.
     """
     source = source.resolve()
-    folder = library / source.parent.name
+    name = library.slug(source.stem)
+    folder = top / library.category(source) / name
     instrument = exs.parse(source.read_bytes())
-    text, warnings = convert(instrument, source, folder, files)
-    folder.mkdir(parents=True, exist_ok=True)
-    path = store(source.stem, text, folder)
+    text, copies, warnings = convert(instrument, source, files)
+    if instrument.samples and not copies:
+        raise ValueError("no sample found")
+    for sample, copy in copies.items():
+        library.copy(sample, folder / "samples" / copy)
+    path = library.store(name, text, folder)
     if params:
         instrument.params |= params
-        text, warnings = convert(instrument, source, folder, files)
-        path = store(source.stem, text, folder)
+        text, _, warnings = convert(instrument, source, files)
+        path = library.store(f"{name}_{library.slug(song)}", text, folder)
     return path, warnings
 
 
 def convert_plugin(
-    name: str, params: dict[int, int], library: Path, files: dict[str, list[str]]
+    name: str,
+    params: dict[int, int],
+    song: str,
+    top: Path,
+    files: dict[str, list[str]],
 ) -> tuple[str, list[str]]:
     """
     Convert the instrument of a song, or find its replacement. Return the path of the
-    SFZ file and a list of warnings.
+    SFZ file in the library and a list of warnings.
     """
     warnings = []
+    if substitute := SUBSTITUTES.get(name.lower()):
+        warnings.append(f"replaced by {Path(substitute).name}")
+        if substitute in COLLECTED:
+            path = f"{substitute}/{Path(substitute).name}.sfz"
+            if not (top / path).exists():
+                library.collect(DOWNLOADS / COLLECTED[substitute], top / path)
+            return path, warnings
+        name, params = substitute, {}
     if name.lower() not in files:
-        if name.lower() not in SUBSTITUTES:
-            raise ValueError("instrument not found")
-        name, params = SUBSTITUTES[name.lower()], {}
-        substitute = LIBRARIES / name
-        warnings.append(f"replaced by {substitute.name}")
-        if substitute.suffix == ".sfz":
-            if not substitute.exists():
-                raise ValueError(f'{substitute} not found, run "make install"')
-            return str(substitute), warnings
-        if name.lower() not in files:
-            raise ValueError(f"{name} not found")
-    path, extra = convert_file(Path(files[name.lower()][0]), params, library, files)
-    return str(path.resolve()), warnings + extra
+        raise ValueError(f"{name} not found")
+    source = Path(files[name.lower()][0])
+    path, extra = convert_file(source, top, files, song, params)
+    return str(path.relative_to(top)), warnings + extra
 
 
-def convert_song(song: Song, library: Path, files: dict[str, list[str]]):
+def convert_song(song: Song, top: Path, files: dict[str, list[str]]):
     """
     Convert the EXS24 instruments of all tracks. Songs have their own settings, so
     the library can have several versions of an instrument.
@@ -164,8 +147,10 @@ def convert_song(song: Song, library: Path, files: dict[str, list[str]]):
             if key not in done:
                 done[key] = ""
                 try:
-                    done[key], warnings = convert_plugin(name, params, library, files)
-                except ValueError as e:
+                    done[key], warnings = convert_plugin(
+                        name, params, song.name, top, files
+                    )
+                except (OSError, ValueError) as e:
                     warnings = [str(e)]
                 song.warnings += [f"{name}: {w}" for w in warnings]
             track.sfz = done[key]
@@ -187,7 +172,7 @@ def main():
         help=".exs file, by default all the ones of the samples folders",
     )
     parser.add_argument(
-        "output", type=Path, help="folder of the new .sfz files, by category"
+        "output", type=Path, help="library where the instruments are added"
     )
     args = parser.parse_args()
     files = index(map(os.path.abspath, args.samples))
@@ -195,7 +180,7 @@ def main():
     everything = [Path(f[0]) for name, f in files.items() if name.endswith(".exs")]
     for source in args.instrument or everything:
         try:
-            _, warnings = convert_file(source, {}, args.output, files)
+            _, warnings = convert_file(source, args.output, files)
             for warning in dict.fromkeys(warnings):
                 print(f"{source}: warning: {warning}", file=sys.stderr)
         except (OSError, ValueError) as e:

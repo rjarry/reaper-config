@@ -8,7 +8,7 @@ https://github.com/git-moss/ConvertWithMoss).
 import struct
 from dataclasses import dataclass, field
 
-MAGICS = (b"TBOS", b"SOBT", b"SOBJ")
+MAGICS = (b"TBOS", b"SOBT", b"SOBJ", b"JBOS")
 HEADER = 84
 ZONE, GROUP, SAMPLE, PARAMETERS = 1, 2, 3, 4
 

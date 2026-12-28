@@ -13,7 +13,9 @@ SFZ = $(HOME)/.local/share/sfz
 SFIZZ = $(HOME)/.config/SFZTools/sfizz/settings.xml
 PIANO = $(SFZ)/AccurateSalamander
 SSO = $(SFZ)/SonatinaSymphonicOrchestra
-EXS24 = $(SFZ)/EXS24
+GUITAR = $(SFZ)/FreePatsCleanGuitar
+# used by the projects, same path as in logic2reaper/library.py
+LIBRARY = /media/nas/audio/samples
 ORGAN = /usr/lib64/lv2/b_synth
 
 $(SWS): url = https://github.com/reaper-oss/sws/releases/download/v2.14.0.7/reaper_sws-x86_64.so
@@ -29,10 +31,12 @@ $(PIANO): url = https://archive.org/download/httpswww.ir.isas.jaxa.jpcyamauchacc
 $(PIANO): sha256 = 06cce9a0056e4deb48f1b2af64b5104717090340c40dde75c7257c42aedceb00
 $(SSO): url = https://github.com/peastman/sso/archive/refs/tags/v4.0.zip
 $(SSO): sha256 = 5583e19482b0852ca735c6270a8a6106ad0eda29e9cff0292aec1355f8f69564
+$(GUITAR): url = https://github.com/freepats/electric-guitar-FSBS-clean/releases/download/2026-08-07/EGuitarFSBS-clean-SFZ+FLAC-20260807.7z
+$(GUITAR): sha256 = a929a3cbfc8289e325be56dab49f5fd560bbc3995c40b69f8f05caee380e8be3
 
 .PHONY: all
 all:
-	@echo "usage: make install [SAMPLES=folder of EXS24 instruments and samples] | make test"
+	@echo "usage: make install | make library SAMPLES=folder of EXS24 instruments and samples | make test"
 
 # REAPER overwrites its config on exit
 .PHONY: check-closed
@@ -41,7 +45,7 @@ check-closed:
 
 # The key map, the scripts and the effects are symlinks: changes made in REAPER end up here.
 .PHONY: install
-install: check-closed $(SWS) $(JS) $(AMP) $(FM) $(ORGAN) $(SFIZZ) $(PIANO) $(SSO) $(EXS24)
+install: check-closed $(SWS) $(JS) $(AMP) $(FM) $(ORGAN) $(SFIZZ)
 	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" \
 		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
 	python3 config/merge-ini.py config/mouse.ini $(REAPER_DIR)/reaper-mouse.ini
@@ -87,7 +91,7 @@ $(FM): | check-closed
 $(ORGAN): | check-closed
 	sudo dnf install lv2-setBfree-plugins
 
-$(PIANO) $(SSO): | check-closed
+$(PIANO) $(SSO):
 	mkdir -p $(@D)
 	curl -fL --retry 5 -o $@.zip $(url)
 	echo "$(sha256)  $@.zip" | sha256sum -c
@@ -95,16 +99,25 @@ $(PIANO) $(SSO): | check-closed
 	mv $@.tmp $@
 	rm $@.zip
 
-$(EXS24):
+$(GUITAR):
+	mkdir -p $(@D)
+	curl -fL --retry 5 -o $@.7z $(url)
+	echo "$(sha256)  $@.7z" | sha256sum -c
+	7z x -o$@.tmp $@.7z
+	mv $@.tmp/* $@
+	rm -r $@.tmp $@.7z
+
+# files that exist are kept
+.PHONY: library
+library: $(PIANO) $(SSO) $(GUITAR)
 	$(if $(SAMPLES),,$(error set SAMPLES to the folder of your EXS24 instruments and samples))
-	rm -rf $@.tmp
-	python3 -B -m logic2reaper.exs2sfz -s "$(SAMPLES)" $@.tmp
-	mv $@.tmp $@
+	python3 -B -m logic2reaper.exs2sfz -s "$(SAMPLES)" $(LIBRARY)
+	python3 -B -m logic2reaper.substitutes $(LIBRARY)
 
 # folder where sfizz searches instruments, its settings are kept if there are any
 $(SFIZZ):
 	mkdir -p $(@D)
-	echo '<properties><entry key="user_files_dir">$(SFZ)</entry></properties>' > $@
+	echo '<properties><entry key="user_files_dir">$(LIBRARY)</entry></properties>' > $@
 
 .PHONY: test
 test:

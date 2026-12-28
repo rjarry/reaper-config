@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from logic2reaper import exs, exs2sfz, rpp, sfz
+from logic2reaper import exs, exs2sfz, library, rpp, sfz
 from logic2reaper.song import Plugin, Song, Track
-from logic2reaper.substitutes import PIANO
+from logic2reaper.substitutes import COLLECTED
 
 
 def block(order: str, kind: int, name: bytes, payload: bytes, flag: int = 0) -> bytes:
@@ -83,8 +83,9 @@ class Exs2SfzTest(unittest.TestCase):
                 files = exs2sfz.index([t])
                 source = tmp / "k.exs"
                 kit = exs.parse(source.read_bytes())
-                text, warnings = exs2sfz.convert(kit, source, tmp, files)
+                text, copies, warnings = exs2sfz.convert(kit, source, files)
                 self.assertEqual(warnings, [])
+                self.assertIn(tmp / "Kit A/hat.WAV", copies)
                 lines = text.splitlines()
             self.assertIn("global_volume=2.01", lines[1].split())
             self.assertIn("amp_velcurve_1=0.1", lines[1].split())
@@ -93,7 +94,7 @@ class Exs2SfzTest(unittest.TestCase):
             self.assertIn("loop_continuous loop_start=100 loop_end=899", loop)
             self.assertIn(" lovel=1 hivel=89 pitch_keytrack=0 volume=10 ", hat)
             self.assertIn("loop_mode=one_shot", hat)
-            self.assertTrue(hat.endswith(" sample=Kit A/hat.WAV"))
+            self.assertTrue(hat.endswith(" sample=samples/hat.wav"))
             self.assertIn("ampeg_decay=10 ampeg_sustain=0", lines[-2])
             self.assertIn("polyphony=1", lines[-2])
 
@@ -118,18 +119,20 @@ class Exs2SfzTest(unittest.TestCase):
             exs2sfz.convert_song(song, tmp / "out", exs2sfz.index([t]))
             self.assertEqual(song.warnings, [])
             a, b, c = (track.sfz for track in song.tracks)
-            folder = tmp / "out" / tmp.name
-            self.assertEqual((a, b), (str(folder / "Kit version 2.sfz"), a))
-            self.assertEqual(c, str(folder / "Kit version 3.sfz"))
-            self.assertIn("amp_velcurve_1=0.1 ", (folder / "Kit.sfz").read_text())
+            top = tmp / "out"
+            self.assertEqual((a, b), ("drums/kit/kit_s.sfz", a))
+            self.assertEqual(c, "drums/kit/kit_s_2.sfz")
+            self.assertTrue((top / "drums/kit/samples/hat.wav").exists())
+            text = (top / "drums/kit/kit.sfz").read_text()
+            self.assertIn("amp_velcurve_1=0.1 ", text)
             # another song with the same settings
             other = Song("o", [(0, 60.0)], [(0, 4, 4)])
             other.tracks = [Track("t", plugins=song.tracks[2].plugins)]
-            exs2sfz.convert_song(other, tmp / "out", exs2sfz.index([t]))
+            exs2sfz.convert_song(other, top, exs2sfz.index([t]))
             self.assertEqual(other.tracks[0].sfz, c)
-            self.assertEqual(len(list(folder.iterdir())), 3)
-            self.assertIn("amp_velcurve_1=0.01 ", Path(a).read_text() + " ")
-            self.assertIn("amp_velcurve_1=0.001", Path(c).read_text())
+            self.assertEqual(len(list((top / "drums/kit").glob("*.sfz"))), 3)
+            self.assertIn("amp_velcurve_1=0.01 ", (top / a).read_text() + " ")
+            self.assertIn("amp_velcurve_1=0.001", (top / c).read_text())
         lines = rpp.write(song).splitlines()
         start = lines.index("BYPASS 0 0 0") + 3
         chunk = b"".join(map(base64.b64decode, lines[start : lines.index(">", start)]))
@@ -152,28 +155,62 @@ class Exs2SfzTest(unittest.TestCase):
             a, b = (track.sfz for track in song.tracks)
             self.assertEqual(a, b)
             # the value of the instrument
-            self.assertIn("amp_velcurve_1=0.1 ", Path(a).read_text())
+            self.assertIn("amp_velcurve_1=0.1 ", (tmp / "out" / a).read_text())
 
     def test_substitute(self):
         with tempfile.TemporaryDirectory() as t:
             tmp = Path(t).resolve()
             (tmp / "hat.wav").touch()
-            (tmp / "MUSICMAN 1.exs").write_bytes(instrument("<"))
+            (tmp / "ELECTRIC BASS").mkdir()
+            source = tmp / "ELECTRIC BASS/FRETLESS 2.exs"
+            source.write_bytes(instrument("<"))
             files = exs2sfz.index([t])
             out = tmp / "out"
-            path, warnings = exs2sfz.convert_plugin("Attitude Bass.exs", {}, out, files)
-            self.assertEqual(path, str(out / tmp.name / "MUSICMAN 1.sfz"))
-            self.assertIn("hat.wav", Path(path).read_text())
-            self.assertEqual(warnings, ["replaced by MUSICMAN 1.exs"])
+            path, warnings = exs2sfz.convert_plugin(
+                "Fretless Bass.exs", {}, "s", out, files
+            )
+            self.assertEqual(path, "bass/fretless_2/fretless_2.sfz")
+            self.assertIn("samples/hat.wav", (out / path).read_text())
+            self.assertEqual(warnings, ["replaced by FRETLESS 2.exs"])
 
-            with mock.patch.object(exs2sfz, "LIBRARIES", tmp):
-                piano = tmp / PIANO
-                with self.assertRaises(ValueError):
-                    exs2sfz.convert_plugin("Steinway Piano.exs", {}, out, files)
+            with mock.patch.object(exs2sfz, "DOWNLOADS", tmp):
+                args = "Steinway Piano.exs", {}, "s", out, files
+                with self.assertRaises(FileNotFoundError):
+                    exs2sfz.convert_plugin(*args)
+                piano = tmp / COLLECTED["pianos/salamander"]
                 piano.parent.mkdir(parents=True)
-                piano.touch()
-                path, _ = exs2sfz.convert_plugin("Steinway Piano.exs", {}, out, files)
-                self.assertEqual(path, str(piano))
+                (tmp / "AccurateSalamander/README.txt").write_text("CC-by")
+                (piano.parent / "notes.sfz").write_text(
+                    "<region> sample=..\\A#1 v1.flac key=1 // low\r\n"
+                    "<region> sample=../Âme.flac\n"
+                )
+                piano.write_text('<group>\n#include "notes.sfz"\n')
+                for name in "A#1 v1.flac", "Âme.flac":
+                    (tmp / "AccurateSalamander" / name).touch()
+                path, _ = exs2sfz.convert_plugin(*args)
+                self.assertEqual(path, "pianos/salamander/salamander.sfz")
+                text = (out / path).read_text()
+                self.assertIn("sample=samples/as1_v1.flac key=1 // low", text)
+                self.assertIn("sample=samples/ame.flac\n", text)
+                folder = (out / path).parent
+                files = [p.name for p in folder.rglob("*") if p.is_file()]
+                self.assertCountEqual(
+                    files, ["salamander.sfz", "readme.txt", "as1_v1.flac", "ame.flac"]
+                )
+
+    def test_names(self):
+        for path, category in {
+            "Basses/ELECTRIC BASS/MUSICMAN 1.exs": "bass",
+            "Vienna Strings/PIZZ Basses.exs": "strings",
+            "Drums/DrumKIT Genista-Sonor-Brass.exs": "drums",
+            "05 Synthesizers/04 Sequence Elements/JP8 Perc Sync.exs": "synths",
+            "Sampler Instruments/Alto Sax.exs": "woodwinds",
+        }.items():
+            self.assertEqual(library.category(Path(path)), category)
+        paths = [Path("a/Hat.WAV"), Path("b/hat.wav"), Path("a/Hat.WAV")]
+        names = library.unique_names(paths)
+        self.assertEqual(list(names.values()), ["hat.wav", "hat_2.wav"])
+        self.assertEqual(library.slug("53e Degré"), "53e_degre")
 
     def test_old_group(self):
         # bytes 3 and 4 are swapped in old files

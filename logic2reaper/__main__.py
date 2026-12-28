@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import effects, exs2sfz, logicx, rpp
+from . import effects, exs2sfz, library, logicx, rpp
 from .song import Song
 
 
@@ -40,7 +40,7 @@ def main():
     song = logicx.load(args.song)
     if args.samples:
         files = exs2sfz.index(map(os.path.abspath, args.samples))
-        exs2sfz.convert_song(song, exs2sfz.LIBRARY, files)
+        exs2sfz.convert_song(song, library.LIBRARY, files)
     effects.convert_song(song)
     with open(args.output, "x", encoding="utf-8") as f:
         f.write(rpp.write(song))
