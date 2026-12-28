@@ -152,23 +152,25 @@ def fat(plugin: Plugin) -> list[Effect]:
 
 def strip(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     """
-    URS Strip Pro. The settings are deduced from their values in many presets.
+    URS Strip Pro. The names of the settings are in the ones of its Pro Tools version.
+    The ratio is the number of a step, from 0 to 30. The step 10 is the default, assume
+    that it is 4:1.
     """
     data = properties(plugin)["data"]
     (count,) = struct.unpack_from(">I", data, 8)
     v = dict(struct.unpack_from(">If", data, 12 + 8 * i) for i in range(count))
     effects = []
-    if v[8] < 0 < v[7]:
+    if v[12] and v[8] < 0:
         warnings.append(f"levels of the compressor of {plugin.name} are approximate")
-        threshold, ratio = v[8], 1 + v[7]
+        threshold, ratio = v[8], 1.5 * (4 / 1.5) ** ((v[9] - 1) / 9)
         gain = v[10] + makeup(threshold, ratio, -12)
-        effects.append(digital(threshold, ratio, v[5], v[6], gain))
+        effects.append(digital(threshold, ratio, v[5], v[6], gain, knee=v[7]))
     bands: list[tuple] = []
     # otherwise, the filters are for the side chain of the compressor
-    if v[19] != 1:
-        if v[12] and v[13] > 20:
+    if v[19] != 1 and v[20]:
+        if v[14]:
             bands.append((LOW_CUT, v[13], 0, 0))
-        if v[14] and v[15] < 20000:
+        if v[16]:
             bands.append((HIGH_CUT, v[15], 0, 0))
     low = BELL if v[25] else LOW_SHELF
     high = BELL if v[41] else HIGH_SHELF

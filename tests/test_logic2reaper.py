@@ -1151,12 +1151,15 @@ class EffectsTest(unittest.TestCase):
         self.assertEqual((kind, freq), (cockos.BELL, 550))
 
     def test_strip_pro(self):
-        values = dict.fromkeys(range(47), 0.0) | {12: 1, 13: 50, 43: 1}
+        values = dict.fromkeys(range(47), 0.0) | {13: 50, 14: 1, 20: 1, 43: 1}
         values |= {22: 3, 23: 60, 26: 1, 28: 2, 29: 500, 30: 1, 31: 0}
+        values |= {5: 2, 6: 130, 7: 7.5, 8: -18, 9: 10, 10: 1, 12: 1}
         data = bytes(8) + struct.pack(">I", len(values))
         data += b"".join(struct.pack(">If", *item) for item in values.items())
-        (multi_q,), warnings = self.convert("Strip Pro", plistlib.dumps({"data": data}))
-        self.assertEqual(warnings, [])
+        settings = plistlib.dumps({"data": data})
+        (multi_comp, multi_q), _ = self.convert("Strip Pro", settings)
+        params = self.params(multi_comp)
+        self.check(params, digital_ratio=4, digital_knee=7.5, digital_release=130)
         params = self.params(multi_q)
         self.check(params, british_hpf_freq=50, british_lf_gain=3)
         self.assertNotIn("british_lm_gain", params)  # disabled
