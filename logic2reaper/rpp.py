@@ -201,6 +201,7 @@ def write(song: Song) -> str:
     _, num, den = song.meters[0]
     lines = [
         '<REAPER_PROJECT 0.1 "7.0" 0',
+        'RECORD_PATH "media" ""',
         f"TEMPO {song.tempos[0][1]:.10f} {num} {den}",
     ]
     if song.master:
