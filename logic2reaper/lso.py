@@ -21,10 +21,8 @@ ENDLESS = 0x81000000
 Event = list[tuple[int, int]]
 
 
-def word(
-    status: int, position: int, flags: int = 0, data1: int = 0, data2: int = 0
-) -> bytes:
-    return struct.pack("<B3xI3xBBBH", status, position, data2, data1, 0, flags)
+def word(status: int, position: int, data1: int = 0, data2: int = 0) -> bytes:
+    return struct.pack("<B3xI3xBB3x", status, position, data2, data1)
 
 
 def follow(*values: int) -> bytes:
@@ -75,7 +73,7 @@ class Lso(Legacy):
         if status >> 4 == 9 and len(event) > 1:
             length = -signed(event[1][0] >> 8, 24)
             return [
-                word(status, position, 0, high & 0x7F, low),
+                word(status, position, high & 0x7F, low),
                 follow(0, 0, length),
             ]
         if status == 0x60 and len(event) > 2:
@@ -90,7 +88,7 @@ class Lso(Legacy):
         if status == 0x12 and len(event) > 2:
             text = -signed(event[2][0], 32)
             return [word(status, position), follow(text, 0, 0)]
-        return [word(status, position, 0, high, low)]
+        return [word(status, position, high, low)]
 
     def translate_placement(
         self, status: int, position: int, event: Event
@@ -99,7 +97,8 @@ class Lso(Legacy):
         span, (link, channel) = event[1][0], event[2]
         track, child = -signed(link >> 16, 16), link & 0xFFFF
         length = END if span == ENDLESS else -signed(span >> 8, 24)
-        words = [word(status, position, flags), follow(channel, track, length)]
+        words = [struct.pack("<B3xI4xI", status, position, flags)]
+        words += [follow(channel, track, length)]
         settings = event[3][0]
         if status == 0x20:
             words.append(follow(child, 0, 0))

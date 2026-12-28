@@ -317,6 +317,7 @@ class LegacyTest(unittest.TestCase):
         (item,) = track.items
         assert isinstance(item, MidiItem)
         self.assertEqual((item.name, item.tick), ("riff", 3840))
+        self.assertEqual((item.loop, item.mute), (960, False))
         self.assertEqual((item.color, track.color), (0x852F16, 0x852F16))
         self.assertEqual(item.notes, [Note(480, 240, 3, 62, 80)])
         return song
