@@ -217,8 +217,26 @@ class Exs2SfzTest(unittest.TestCase):
         old = bytes([0, 0, 0, 0, 1, 0, 127]) + bytes(85)
         self.assertEqual(exs.group("strings", old, ">").exclusive, 0)
 
+    def test_group_conditions(self):
+        def group(previous: int, conditions: tuple[int, int]) -> exs.Group:
+            b = bytes([0, 0, 0, 1, 0, 0, 127]).ljust(80, b"\0")
+            b += struct.pack("<i", previous) + bytes([conditions[0], 1, 0, 63])
+            return exs.group("g", b + bytes([0, 127, 0, 0, conditions[1]]), "<")
+
+        both = exs.CONTROLLER, exs.ROUND_ROBIN
+        groups = [group(-1, both), group(2, both), group(0, both), group(-1, (0, 0))]
+        groups.append(group(-1, (exs.ROUND_ROBIN, 0)))
+        ops = [sfz.selection(groups, i) for i in range(len(groups))]
+        cc = {"locc1": 0, "hicc1": 63}
+        self.assertEqual(ops[0], cc | {"seq_length": 3, "seq_position": 1})
+        self.assertEqual(ops[1], cc | {"seq_length": 3, "seq_position": 3})
+        self.assertEqual(ops[2], cc | {"seq_length": 3, "seq_position": 2})
+        self.assertEqual(ops[3:], [{}, {}])
+
     def test_sustain_offset(self):
-        group = exs.Group("g", 0, 0, 0, 0, (0, 127), 0, 50, -10, False, 0)
+        group = exs.Group(
+            "g", 0, 0, 0, 0, (0, 127), 0, 50, -10, False, set(), (0, 0, 0), -1
+        )
         ops = sfz.envelope({exs.SUSTAIN: 0, exs.RELEASE: 42}, group)
         self.assertEqual(ops["ampeg_sustain"], 100)
         self.assertAlmostEqual(float(ops["ampeg_release"]), 0.1096, 3)

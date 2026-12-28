@@ -71,6 +71,41 @@ def envelope(params: dict[int, int], group: exs.Group | None) -> Opcodes:
     }
 
 
+def round_robin(groups: list[exs.Group], number: int) -> list[int]:
+    """
+    Return the groups that play in turn up to this one, the first one first.
+    """
+    turn: list[int] = []
+    while 0 <= number < len(groups) and number not in turn:
+        turn.insert(0, number)
+        number = groups[number].previous
+    return turn
+
+
+def selection(groups: list[exs.Group], number: int) -> Opcodes:
+    """
+    Opcodes that make a group play only when its conditions are met.
+    """
+    group = groups[number]
+    ops: Opcodes = {}
+    if exs.CONTROLLER in group.conditions:
+        controller, low, high = group.controller
+        ops[f"locc{controller}"] = low
+        ops[f"hicc{controller}"] = high
+    if exs.ROUND_ROBIN in group.conditions:
+        turn = round_robin(groups, number)
+        turns = [
+            round_robin(groups, i)
+            for i, g in enumerate(groups)
+            if exs.ROUND_ROBIN in g.conditions
+        ]
+        length = max(len(t) for t in turns if t[0] == turn[0])
+        if length > 1:
+            ops["seq_length"] = length
+            ops["seq_position"] = len(turn)
+    return ops
+
+
 def region_opcodes(
     zone: exs.Zone, group: exs.Group | None, frames: int, tune: int
 ) -> Opcodes | None:
@@ -151,8 +186,9 @@ def write(instrument: exs.Instrument, paths: list[str | None]) -> tuple[str, lis
                 lines.append(f"\n// {group.name}")
             if group.polyphony:
                 ops["polyphony"] = group.polyphony
-            if group.selection:
+            if group.conditions - {exs.ROUND_ROBIN, exs.CONTROLLER}:
                 warnings.append(f"{group.name}: conditional group always plays")
+            ops |= selection(instrument.groups, number)
         lines.append(header("group", ops))
         for zone in instrument.zones:
             if zone.group != number:

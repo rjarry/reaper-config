@@ -28,6 +28,10 @@ HOLD = 0x58
 VELOCITY = 0x5A
 RANDOM_PITCH = 0x62
 
+# Conditions of the groups
+ROUND_ROBIN = 2
+CONTROLLER = 3
+
 
 @dataclass
 class Zone:
@@ -60,7 +64,9 @@ class Group:
     sustain: int  # %
     release: int  # ms
     release_trigger: bool
-    selection: int  # condition to play the group, 0 if none
+    conditions: set[int]  # to play the group: ROUND_ROBIN, CONTROLLER
+    controller: tuple[int, int, int]  # number, lowest and highest value
+    previous: int  # group that plays before in the round robin, -1 for the first
 
 
 @dataclass
@@ -115,6 +121,7 @@ def group(name: str, b: bytes, order: str) -> Group:
         # bytes in reverse order.
         exclusive = flags
     decay, sustain, release = struct.unpack_from(order + "3i", b, 60)
+    b = b.ljust(96, b"\0")
     return Group(
         name=name,
         volume=volume,
@@ -126,7 +133,9 @@ def group(name: str, b: bytes, order: str) -> Group:
         sustain=sustain,
         release=release,
         release_trigger=bool(b[73]),
-        selection=b[84] if len(b) > 84 else 0,
+        conditions={b[84], b[92]} - {0},
+        controller=(b[85], b[86], b[87]),
+        previous=struct.unpack_from(order + "i", b, 80)[0],
     )
 
 
