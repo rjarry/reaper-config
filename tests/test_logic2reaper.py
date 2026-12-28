@@ -270,13 +270,14 @@ def lso_project(order: str) -> bytes:
         (0x86060200, 0),
     )
     note = ((38400 + 480) << 8 | 0x93, 60 << 8 | 80), (back(240 << 8), 0)
+    bend = ((38400 + 600) << 8 | 0xE3, 0xB8)  # with the flag of ramps
     bpm = 600000
     if order == ">":
         value = 0x80000000 | bpm >> 16, bpm & 0xFFFF
     else:
         value = 0x80000000 | bpm, 0
     tempo = (38400 << 8 | 0x60, 0), (0x80000000, 0), value
-    meter = (0x10, 3 << 8 | 2)
+    meter = (0x10, 0x83 << 8 | 2)  # with a flag
     marker = ((38400 + 960) << 8 | 0x12, 0), (0x80000000, 0), (back(4 * 2), 0)
     row = struct.pack(order + "BxxxHH12x", 1, 0xFFFF, 4 * 22)
     obj = bytearray(0xC4)
@@ -311,7 +312,7 @@ def lso_project(order: str) -> bytes:
             legacy.MARKERS: {1: seq(b"markers", *marker)},
             legacy.SEQUENCES: {
                 1: seq(b"song", *placement, rows=row),
-                5: seq(b"riff", *note, length=960, color=24),
+                5: seq(b"riff", *note, bend, length=960, color=24),
             },
         },
     )
@@ -376,7 +377,9 @@ class LegacyTest(unittest.TestCase):
             with self.subTest(order=order):
                 records = lso.Lso(lso_project(order)).translate()
                 importer = logicx.Importer("a.logic", records)
-                importer.convert()
+                (track, _) = importer.convert().tracks
+                assert isinstance(track.items[0], MidiItem)
+                self.assertEqual(track.items[0].controls, [(600, 0xE3, 0, 0x38)])
                 (item,) = importer.audio_item(bytes(80), 3840, projectdata.END)
                 assert isinstance(item, AudioItem)
                 self.assertEqual((item.tick, item.offset, item.length), (3360, 0.2, 3))

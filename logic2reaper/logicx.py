@@ -249,7 +249,7 @@ class Importer:
         for ev in self.sequences[METER].events:
             if ev[0] == 0x30:
                 tick = u32(ev, 4) - EVENT_ORIGIN if points else 0
-                points[tick] = (ev[0x0C], 2 ** ev[0x0B])
+                points[tick] = (ev[0x0C] & 0x7F, 2 ** ev[0x0B])
         return [(tick, *sig) for tick, sig in sorted(points.items())]
 
     def markers(self) -> list[tuple[int, str]]:
@@ -442,7 +442,8 @@ class Importer:
             elif kind in (0xC0, 0xD0):  # these only have one value
                 item.controls.append((pos, e[0], e[0x0B], 0))
             elif kind in (0xA0, 0xB0, 0xE0):
-                item.controls.append((pos, e[0], e[0x0C], e[0x0B]))
+                # the high bits are flags, for example inside of ramps
+                item.controls.append((pos, e[0], e[0x0C] & 0x7F, e[0x0B] & 0x7F))
             else:
                 self.warnings.append(f"{seq.name}: event {e[0]:#x} ignored")
         if flagged:
