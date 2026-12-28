@@ -60,6 +60,10 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
     clicked last (`mute.lua` and `solo.lua`). B splits items at the time selection, or at
     the edit cursor if there is none. L, M and S do not lock the project, insert a
     marker and split items anymore.
+  - Two fingers on a trackpad, or the mouse wheel, scroll in both directions and zoom
+    when Ctrl is held. With a mouse, hold Shift to scroll or zoom horizontally.
+  - Enter goes to the start of the song, in the piano roll too (`start.lua`), instead of
+    starting playback.
   - In the piano roll, B splits the selected notes, instead of S, M mutes them and J joins
     them.
 - The [SWS](https://www.sws-extension.org/) and

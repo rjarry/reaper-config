@@ -300,6 +300,8 @@ local function loop()
 	end
 	if key == 32 then
 		dofile(DIR .. "play.lua")
+	elseif key == 13 then
+		r.Main_OnCommand(40042, 0) -- Transport: Go to start of project
 	end
 	local time = position()
 	local lcd = read(time)
