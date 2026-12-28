@@ -27,12 +27,20 @@ def subbass(plugin: Plugin) -> Effect:
     )
 
 
-def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
+AMPLIFIERS = "GtrAmpPro", "Guitar Amp"
+
+
+def convert(
+    plugin: Plugin,
+    track: str,
+    warnings: list[str],
+    files: dict[str, list[str]],
+) -> list[Effect]:
     match plugin.name:
         case "GoldVerb" | "PtVerb" | "Pt-Verb":
             return [septima.algorithmic(plugin)]
         case "SpaceDsn" | "Space Dsn" | "Space D":
-            return [septima.convolution(plugin, warnings)]
+            return [septima.convolution(plugin, warnings, files)]
         case "ChanEQ" | "Channel EQ":
             return [cockos.equalizer(plugin, warnings)]
         case "Gain" if plugin.vendor == "EMAG":
@@ -47,7 +55,7 @@ def convert(plugin: Plugin, track: str, warnings: list[str]) -> list[Effect]:
             return [cockos.limiter(plugin)]
         case "Gate" | "Noise Gate" if plugin.vendor == "EMAG":
             return [cockos.noise_gate(plugin, warnings)]
-        case "GtrAmpPro" | "Guitar Amp" if plugin.vendor == "EMAG":
+        case name if name in AMPLIFIERS and plugin.vendor == "EMAG":
             return amps.convert(plugin, track, warnings)
         case "EVP88":
             return pianos.evp88(plugin, warnings)
@@ -79,6 +87,16 @@ def upper_manual(track: Track, warnings: list[str]):
                 note.pitch = 85 + (note.pitch - 1) % 12
 
 
+def drop_amplifiers(track: Track, warnings: list[str]):
+    """
+    A capture through another one is much brighter than two amplifiers of Logic.
+    """
+    active = [p for p in track.plugins if p.name in AMPLIFIERS and not p.bypass]
+    for extra in active[1:]:
+        track.effects = [e for e in track.effects if e.source is not extra]
+        warnings.append(f"second {extra.name} ignored")
+
+
 def lower_octave(track: Track):
     """
     EVD6 sounds one octave below the notes, which is audible in the bounces of two songs.
@@ -88,12 +106,12 @@ def lower_octave(track: Track):
             note.pitch = max(0, note.pitch - 12)
 
 
-def convert_song(song: Song):
+def convert_song(song: Song, files: dict[str, list[str]] = {}):
     for track in song.tracks + ([song.master] if song.master else []):
         for plugin in track.plugins:
             warnings: list[str] = []
             try:
-                effects = convert(plugin, track.name, warnings)
+                effects = convert(plugin, track.name, warnings, files)
             except (ValueError, IndexError, struct.error) as e:
                 warnings.append(f"{plugin.name} not converted, {e}")
             else:
@@ -105,3 +123,6 @@ def convert_song(song: Song):
                 elif plugin.name == "EVD6":
                     lower_octave(track)
             song.warnings += [f"{track.name}: {w}" for w in warnings]
+        ignored: list[str] = []
+        drop_amplifiers(track, ignored)
+        song.warnings += [f"{track.name}: {w}" for w in ignored]

@@ -6,6 +6,7 @@ import math
 import re
 import struct
 
+from . import cockos
 from .song import Effect, Plugin, vst3
 
 NAME = "Septima (chmaha)"
@@ -119,26 +120,31 @@ def algorithmic(plugin: Plugin) -> Effect:
     return effect(params | levels(dry, wet))
 
 
-def convolution(plugin: Plugin, warnings: list[str]) -> Effect:
+def convolution(
+    plugin: Plugin, warnings: list[str], files: dict[str, list[str]]
+) -> Effect:
     """
     Space Designer. Only the name of the impulse response is in the song, it
-    starts with the approximate duration of the reverb.
+    starts with the approximate duration of the reverb. The ones which are not from
+    Logic or not spaces are searched in the files, and played by ReaVerb.
     """
     start, _ = plugin.settings()
     name = plugin.data[start + 3 : start + 3 + plugin.data[start + 2]].decode("latin-1")
     m = re.match(r"(\d+\.\d)s[ _](.*)\.SDIR", name)
-    if not m:
-        raise ValueError(f"impulse response {name!r}")
-    space = next(s for word, s in SPACES if re.search(word, f" {m[2]}".lower()))
-    if space is None:
-        raise ValueError(f"impulse response {name!r} is an effect")
+    space = None
+    if m:
+        space = next(s for word, s in SPACES if re.search(word, f" {m[2]}".lower()))
     values = plugin.values(56)
     if any(round(values[i], 1) != usual for i, usual in UNKNOWN.items()):
         warnings.append(f"{name}: some settings are ignored")
-    dry, wet = (
-        0.0 if level <= -100 else 10 ** (level / 20)
-        for level in (values[5], values[6] - SPACE_LEVEL)
-    )
+    dry, wet = (0.0 if v <= -100 else 10 ** (v / 20) for v in values[5:7])
+    if space is None:
+        key = name.lower()
+        found = files.get(key) or files.get(f"{key}.wav")
+        if not found:
+            raise ValueError(f"impulse response {name!r} not found")
+        return cockos.reaverb(found[0], dry, wet)
+    wet *= 10 ** (-SPACE_LEVEL / 20)
     decay = DECAYS.get(f"{m[1]}s {m[2]}".replace("_", " "), float(m[1]))
     params = dict(zip(FIELDS, space)) | {"reverbTime": decay}
     return effect(params | levels(dry, wet))

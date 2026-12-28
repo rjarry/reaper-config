@@ -5,7 +5,7 @@ REAPER project writer.
 import base64
 import struct
 
-from . import sfizz
+from . import cockos, sfizz
 from .song import TICKS, AudioItem, Effect, MidiItem, Song, Track
 
 CUSTOM = 0x1000000  # flag of custom colors
@@ -106,13 +106,16 @@ def write_plugin(effect: Effect) -> list[str]:
         lines = [f'<LV2 "{effect.name}" {effect.file} ""', "<STATE"]
         lines += [f"<S {effect.file}#state 3", *f" |{text}".split("\n")]
         return [*lines, ">", ">", ">"]
+    state = effect.state
+    if effect.impulse:
+        state += cockos.impulse(effect.impulse)
     head = struct.pack("<2I", effect.plugin_id, 0xFEED5EEE)
     head += pins(effect.inputs) + pins(2)
-    head += struct.pack("<3I", len(effect.state), effect.chunk, effect.flags)
+    head += struct.pack("<3I", len(state), effect.chunk, effect.flags)
     return [
         f'<VST "{effect.name}" {effect.file} 0 "" {effect.plugin_id}{effect.ident} ""',
         *encode(head),
-        *encode(effect.state),
+        *encode(state),
         *encode(bytes(6)),
         ">",
     ]

@@ -3,6 +3,7 @@ Replace the equalizers, the limiter and the gate of Logic with the ones of REAPE
 """
 
 import math
+import os
 import struct
 
 from .song import Effect, Plugin
@@ -101,6 +102,28 @@ def reaeq(bands: list[tuple], gain: float) -> Effect:
     state += struct.pack("<2I2d2I", 1, 1, master, 0, 0, 0x10002)
     ident = "<56535472656571726561657100000000>"
     return Effect("VST: ReaEQ (Cockos)", "reaeq.vst.so", 1919247729, ident, state)
+
+
+def reaverb(path: str, dry: float, wet: float) -> Effect:
+    """
+    Convolution with an audio file. A relative path starts from the folder of the project.
+    """
+    # pre-reverb, FFT size, width, pan, latency modes and version
+    state = struct.pack("<I8fI", 0xC1100000, wet, dry, 0, 1, 1, 0.5, 1, 1, 0x40000000)
+    ident = "<56535472657662726561766572620000>"
+    return Effect(
+        "VST: ReaVerb (Cockos)",
+        "reaverb.vst.so",
+        1919252066,
+        ident,
+        state,
+        impulse=path,
+    )
+
+
+def impulse(path: str) -> bytes:
+    data = struct.pack("<i", 60) + os.fsencode(path) + b"\0"  # 60 dB noise floor
+    return b"FILELDR\0" + struct.pack("<i", len(data)) + data
 
 
 def limit(threshold: float, ceiling: float) -> Effect:

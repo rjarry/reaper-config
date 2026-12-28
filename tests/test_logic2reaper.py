@@ -20,6 +20,7 @@ from logic2reaper import (
     lso,
     projectdata,
     rpp,
+    septima,
 )
 from logic2reaper.song import (
     TICKS,
@@ -393,11 +394,36 @@ class SeptimaTest(unittest.TestCase):
         self.assertLessEqual(expected.items(), params.items())
         self.assertAlmostEqual((float(params["mix"]) / 50) ** 1.5, 10 ** (-6 / 20), 3)
 
+    def test_impulse_file(self):
+        name = b"0.9s_Back in Time.SDIR"
+        data = b"GAMETSPP" + bytes(10) + bytes([len(name)]) + name.ljust(53, b"\0")
+        data += struct.pack("<15f", *[-100] * 6, -6, *[0] * 8)
+        plugin = Plugin(0, "SpaceDsn", "", "EMAG", data)
+        files = {"0.9s_back in time.sdir.wav": ["/a/b.wav"]}
+        effect = septima.convolution(plugin, [], files)
+        self.assertEqual(effect.impulse, "/a/b.wav")
+        state = b"".join(map(base64.b64decode, rpp.write_plugin(effect)[2:-2]))
+        # length of the state and of the module
+        self.assertIn(
+            struct.pack("<I", 40 + 12 + 13),
+            base64.b64decode(rpp.write_plugin(effect)[1]),
+        )
+        self.assertTrue(state.endswith(b"FILELDR\0\x0d\0\0\0<\0\0\0/a/b.wav\0"))
+
+    def test_two_amplifiers(self):
+        plugins = [Plugin(i, "GtrAmpPro", "", "EMAG") for i in range(3)]
+        plugins[0].bypass = True
+        effects_ = [Effect("e", "f", source=p) for p in plugins]
+        track = Track("t", plugins=plugins, effects=effects_)
+        effects.drop_amplifiers(track, [])
+        self.assertEqual([e.source.slot for e in track.effects], [0, 1])
+
     def test_unknown_response(self):
         params, warnings = self.space_designer(b"Snare.wav", 0)
         self.assertEqual(params, {})
         self.assertEqual(
-            warnings, ["t: SpaceDsn not converted, impulse response 'Snare.wav'"]
+            warnings,
+            ["t: SpaceDsn not converted, impulse response 'Snare.wav' not found"],
         )
 
 

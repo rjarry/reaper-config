@@ -26,7 +26,11 @@ def report(song: Song) -> list[str]:
 def main():
     parser = argparse.ArgumentParser(prog="logic2reaper", description=__doc__)
     parser.add_argument("song", type=Path)
-    parser.add_argument("output", type=Path, help="new .rpp file")
+    parser.add_argument(
+        "output",
+        type=Path,
+        help="new .rpp file",
+    )
     parser.add_argument(
         "-s",
         "--samples",
@@ -38,10 +42,10 @@ def main():
     if args.output.exists():
         parser.error(f"{args.output} already exists")
     song = logicx.load(args.song)
-    if args.samples:
-        files = exs2sfz.index(map(os.path.abspath, args.samples))
+    files = exs2sfz.index(map(os.path.abspath, args.samples))
+    if files:
         exs2sfz.convert_song(song, library.LIBRARY, files)
-    effects.convert_song(song)
+    effects.convert_song(song, files)
     with open(args.output, "x", encoding="utf-8") as f:
         f.write(rpp.write(song))
     print("\n".join(report(song)), file=sys.stderr)
