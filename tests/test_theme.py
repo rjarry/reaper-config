@@ -22,17 +22,34 @@ class ThemeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             theme.set_parameters(text, {"fg": "20"})
 
-    def test_velocity_colors(self):
+    def png(self, width, height, kind, rows):
         def chunk(name, data):
             return struct.pack(">I", len(data)) + name + data + b"\0" * 4
 
-        head = struct.pack(">2I5B", 157, 2, 8, 2, 0, 0, 0)
-        rows = zlib.compress(bytes(2 * (1 + 3 * 157)))
-        png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", rows)
+        head = struct.pack(">2I5B", width, height, 8, kind, 0, 0, 0)
+        return (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", head)
+            + chunk(b"IDAT", zlib.compress(rows))
+        )
+
+    def pixels(self, png):
+        return zlib.decompress(png[png.index(b"IDAT") + 4 : -16])
+
+    def test_velocity_colors(self):
+        png = self.png(157, 2, 2, bytes(2 * (1 + 3 * 157)))
         png = theme.set_velocity_colors(png, {"1": "#000000", "127": "#7e0000"})
-        start = png.index(b"IDAT") + 4
-        pixels = zlib.decompress(png[start:-16])
+        pixels = self.pixels(png)
         self.assertEqual(pixels[1 + 3 * 11 :][:3], bytes(3))
         self.assertEqual(pixels[1 + 3 * (12 + 64) :][:3], bytes([63, 0, 0]))
         self.assertEqual(pixels[472 + 1 + 3 * (12 + 127) :][:3], bytes([190, 127, 127]))
         self.assertEqual(pixels[1 + 3 * 140 :][:3], bytes(3))
+
+    def test_highlight(self):
+        # green, gray, magenta (used by REAPER for margins)
+        old = bytes([0, 0, 200, 100, 9, 80, 80, 80, 255, 255, 0, 255, 255])
+        new = bytes([0, 0, 100, 200, 9, 80, 80, 80, 255, 255, 0, 255, 255])
+        png = theme.set_highlight(self.png(3, 1, 6, old), "#0080ff")
+        self.assertEqual(self.pixels(png), new)
+        with self.assertRaises(ValueError):
+            theme.set_highlight(self.png(3, 1, 6, b"\1" + old[1:]), "#0080ff")

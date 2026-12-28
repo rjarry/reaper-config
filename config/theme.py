@@ -12,6 +12,7 @@ import struct
 import sys
 import zipfile
 import zlib
+from collections.abc import Callable
 from pathlib import Path
 
 ini = importlib.import_module("merge-ini")
@@ -60,12 +61,11 @@ def gradient(stops: dict[int, bytes], value: int) -> bytes:
     return bytes(round(a + (b - a) * part) for a, b in zip(stops[low], stops[high]))
 
 
-def set_velocity_colors(png: bytes, colors: dict[str, str]) -> bytes:
+def edit_png(png: bytes, edit: Callable[[bytearray, int, int], None]) -> bytes:
     """
-    Change the color map of the notes: 12 columns for the pitches, 128 for the
-    velocities, then the channels. The bottom half is for the selected notes.
+    Call a function on the pixels of an image, with the size of its rows and of its
+    pixels in bytes. Each row starts with an extra byte.
     """
-    stops = {int(k): bytes.fromhex(v[1:]) for k, v in colors.items()}
     width, height, depth, kind = struct.unpack_from(">2I2B", png, 16)
     chunks = []
     position = 8
@@ -75,22 +75,55 @@ def set_velocity_colors(png: bytes, colors: dict[str, str]) -> bytes:
         chunks.append((png[position + 4 : position + 8], png[position + 8 : end]))
         position = end + 4
     pixels = bytearray(zlib.decompress(b"".join(d for n, d in chunks if n == b"IDAT")))
-    stride = 1 + 3 * width
-    if (depth, kind) != (8, 2) or any(pixels[::stride]):
-        raise ValueError("unexpected format of the note color map")
-    for y in range(height):
-        for x in range(128):
-            color = gradient(stops, x)
-            if y >= height // 2:
-                color = bytes((c + 255) // 2 for c in color)
-            offset = y * stride + 1 + 3 * (12 + x)
-            pixels[offset : offset + 3] = color
+    channels = {2: 3, 6: 4}.get(kind, 0)  # RGB, RGBA
+    stride = 1 + channels * width
+    if depth != 8 or len(pixels) != stride * height or any(pixels[::stride]):
+        raise ValueError("unexpected image format")
+    edit(pixels, stride, channels)
     new = [(n, d) for n, d in chunks if n not in (b"IDAT", b"IEND")]
     new += [(b"IDAT", zlib.compress(pixels)), (b"IEND", b"")]
     return png[:8] + b"".join(
         struct.pack(">I", len(d)) + n + d + struct.pack(">I", zlib.crc32(n + d))
         for n, d in new
     )
+
+
+def set_velocity_colors(png: bytes, colors: dict[str, str]) -> bytes:
+    """
+    Change the color map of the notes: 12 columns for the pitches, 128 for the
+    velocities, then the channels. The bottom half is for the selected notes.
+    """
+    stops = {int(k): bytes.fromhex(v[1:]) for k, v in colors.items()}
+
+    def edit(pixels: bytearray, stride: int, channels: int):
+        for row in range(0, len(pixels), stride):
+            for x in range(128):
+                color = gradient(stops, x)
+                if row >= len(pixels) // 2:
+                    color = bytes((c + 255) // 2 for c in color)
+                offset = row + 1 + channels * (12 + x)
+                pixels[offset : offset + 3] = color
+
+    return edit_png(png, edit)
+
+
+def set_highlight(png: bytes, value: str) -> bytes:
+    """
+    Replace the green of active toolbar buttons. Darker and grayer shades of it
+    become the same shades of the new color.
+    """
+    target = bytes.fromhex(value[1:])
+
+    def edit(pixels: bytearray, stride: int, channels: int):
+        for row in range(0, len(pixels), stride):
+            for i in range(row + 1, row + stride, channels):
+                r, g, b = pixels[i : i + 3]
+                if g > b > r:
+                    pixels[i : i + 3] = bytes(
+                        (g * 255 - (g - r) * (255 - c)) // 255 for c in target
+                    )
+
+    return edit_png(png, edit)
 
 
 def main():
@@ -114,6 +147,8 @@ def main():
                 data = set_parameters(text, prefs["rtconfig"]).encode("latin-1")
             elif name.endswith("/midi_note_colormap.png"):
                 data = set_velocity_colors(data, prefs["velocity"])
+            elif "/toolbar_" in name and name.endswith(".png"):
+                data = set_highlight(data, prefs["toolbar"]["highlight"])
             new.writestr(name, data)
 
 
