@@ -133,6 +133,8 @@ class Track:
     # (destination, gain)
     sends: list[tuple["Track", float]] = field(default_factory=list, repr=False)
     to_master: bool = True
+    # first track of the same channel strip, which has the instrument and effects
+    channel: "Track | None" = field(default=None, repr=False)
 
 
 @dataclass

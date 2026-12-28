@@ -157,6 +157,8 @@ def write_track(song: Song, track: Track) -> list[str]:
         f"MAINSEND {int(track.to_master)} 0",
     ]
     for i, source in enumerate(song.tracks):
+        if source.channel is track:
+            lines.append(f"AUXRECV {i} 0 1 0 0 0 0 0 0 -1:U 0 -1 ''")  # with MIDI
         for destination, gain in source.sends:
             if destination is track:
                 # after the fader, without MIDI

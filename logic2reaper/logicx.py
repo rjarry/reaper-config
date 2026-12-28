@@ -233,6 +233,7 @@ class Importer:
         self.unroll_loops()
         self.automation(channels)
         self.route(song)
+        self.share_channels(song)
         return song
 
     def tempos(self) -> list[tuple[int, float]]:
@@ -323,7 +324,7 @@ class Importer:
             tail = obj[0xA0 + size + size % 2 :]
             if tail[5] == 1:
                 names[u16(tail, 0) - 1] = pstr(obj, 0x9E)
-        added: dict[int, Track] = {}
+        tracks = {number: track for track, number in reversed(self.channels)}
         for track, number in self.channels:  # grows in the loop
             if track is song.master:
                 continue
@@ -344,13 +345,26 @@ class Importer:
                 if not receivers:
                     self.warnings.append(f"{track.name}: destination of send not found")
                 for receiver in receivers:
-                    if receiver not in added:
+                    if receiver not in tracks:
                         name = names.get(receiver, f"Bus {bus + 1}")
-                        added[receiver] = Track(name=name)
-                        self.set_channel(added[receiver], receiver)
-                    if added[receiver] is not track:
-                        track.sends.append((added[receiver], gain))
-        song.tracks += added.values()
+                        tracks[receiver] = Track(name=name)
+                        self.set_channel(tracks[receiver], receiver)
+                        song.tracks.append(tracks[receiver])
+                    if tracks[receiver] is not track:
+                        track.sends.append((tracks[receiver], gain))
+
+    def share_channels(self, song: Song):
+        """
+        Tracks with the same channel strip are mixed before its instrument and effects.
+        """
+        first: dict[int, Track] = {}
+        for track, number in self.channels:
+            if track is song.master or first.setdefault(number, track) is track:
+                continue
+            track.channel = first[number]
+            track.volume, track.pan, track.mute = 1.0, 0.0, False
+            track.volume_points, track.pan_points = [], []
+            track.plugins, track.sends, track.to_master = [], [], False
 
     def items(
         self, ev: bytes, origin: float = 0, end: float = END

@@ -339,6 +339,22 @@ class LegacyTest(unittest.TestCase):
                 song = self.check(lso.Lso(lso_project(order)).translate())
                 self.assertEqual(song.markers, [(960, "Fin d\u00e9but")])
 
+    def test_shared_channel(self):
+        importer = logicx.Importer("a.logic", [])
+        first, second, other = (
+            Track("a", volume=0.5),
+            Track("b", volume=0.5),
+            Track("c"),
+        )
+        importer.channels = [(first, 1), (second, 1), (other, 2)]
+        song = Song("s", [(0, 60.0)], [(0, 4, 4)], tracks=[first, second, other])
+        importer.share_channels(song)
+        self.assertIs(second.channel, first)
+        self.assertEqual((first.volume, second.volume), (0.5, 1.0))
+        self.assertEqual((first.to_master, second.to_master), (True, False))
+        lines = rpp.write(song).splitlines()
+        self.assertEqual(lines.count("AUXRECV 1 0 1 0 0 0 0 0 0 -1:U 0 -1 ''"), 1)
+
     def test_anchor(self):
         for order in "<>":
             with self.subTest(order=order):
