@@ -32,7 +32,7 @@ def collect(song: Song, folder: Path):
     """
     Copy the audio files, and write the project last: if it is there, all files are.
     """
-    project = folder / f"{folder.name}.rpp"
+    project = folder / f"{folder.name}.RPP"
     if project.exists():
         raise FileExistsError(f"{project} already exists")
     users = [

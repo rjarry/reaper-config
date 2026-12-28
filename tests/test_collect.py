@@ -29,7 +29,7 @@ class CollectTest(unittest.TestCase):
             )
             self.assertEqual(track.effects[0].impulse, "audio/ete_1.wav")
             self.assertEqual((folder / "audio/ete_1_2.wav").stat().st_size, 2)
-            text = (folder / "my_song.rpp").read_text()
+            text = (folder / "my_song.RPP").read_text()
             self.assertIn('FILE "audio/ete_1_2.wav"', text)
             self.assertNotIn(tmp, text)
             with self.assertRaises(FileExistsError):

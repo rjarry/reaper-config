@@ -16,8 +16,9 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
 - The settings of `config/prefs.ini` are merged into `reaper.ini`. All other
   settings are kept and the previous file is saved as `reaper.ini.bak`.
   Waveform caches (`.reapeaks`) go to `~/.cache/reaper/peaks` instead of next to
-  the audio files. New projects and recordings go to `REAPER` in the documents
-  folder of `~/.config/user-dirs.dirs`.
+  the audio files. New projects go to `/media/nas/audio/songs`. Recordings go to
+  `REAPER` in the documents folder of `~/.config/user-dirs.dirs` only when their
+  project is not saved.
   - Files recorded or imported in a project go to its `media` folder.
   - Projects are saved every 5 minutes to `~/.local/share/reaper/backups`, which
     replaces the `Backups` folder of each project. To restore a backup, copy it
@@ -37,8 +38,6 @@ This changes `~/.config/REAPER` (set `REAPER_DIR` to use another folder):
   - `control-bar.lua` replaces the transport with a bar that looks like the one
     of Logic. Double-click on the position, tempo or signature to change them.
     The button on the right switches between the channel strips and the full mixer.
-  - `extension.lua` renames new projects from `.RPP`, which REAPER adds in "Save as",
-    to `.rpp`. Existing projects keep their name.
   - `inspector.lua` shows the channel strips of the selected track and its output
     in the mixer, on the left. Click on a send to show its destination instead of
     the output. This uses the mixer visibility of the tracks, which is saved in
@@ -95,7 +94,7 @@ REAPER itself is not installed.
 `.lso` (Logic 5 and 6) songs to REAPER projects. It only needs Python and never changes the song:
 
 ```
-python3 -m logic2reaper "My Song.logic" my-song.rpp
+python3 -m logic2reaper "My Song.logic" my-song.RPP
 ```
 
 The output file must not exist. It refers to the audio files of the song where
@@ -224,7 +223,7 @@ Not converted yet:
 
 ### Song folders
 
-When the output is not a `.rpp` file but a new folder, the audio files are copied to it and
+When the output is not a `.RPP` file but a new folder, the audio files are copied to it and
 the project uses relative paths, so the folder can be moved. The files that are missing next
 to the song are searched by name in the folders of `-s`:
 
@@ -232,7 +231,7 @@ to the song are searched by name in the folders of `-s`:
 python3 -m logic2reaper -s ~/samples "My Song.logic" /media/nas/audio/songs/jazz/my_song
 ```
 
-This creates `my_song.rpp`, `audio/` and `report.txt`, which has the warnings and the
+This creates `my_song.RPP`, `audio/` and `report.txt`, which has the warnings and the
 replaced plugins.
 
 ### EXS24 tracks
@@ -241,7 +240,7 @@ With `-s`, a folder where EXS24 instruments and their samples are searched in
 all sub folders, the instruments are converted and loaded in sfizz (see below):
 
 ```
-python3 -m logic2reaper -s ~/samples "My Song.logic" my-song.rpp
+python3 -m logic2reaper -s ~/samples "My Song.logic" my-song.RPP
 ```
 
 Other samplers play instruments of the library, chosen in `logic2reaper/samplers.py`:

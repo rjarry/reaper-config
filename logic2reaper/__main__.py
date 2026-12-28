@@ -1,5 +1,5 @@
 """
-Convert Logic songs (.logicx, .logic, .lso) to REAPER projects (.rpp).
+Convert Logic songs (.logicx, .logic, .lso) to REAPER projects (.RPP).
 """
 
 import argparse
@@ -31,7 +31,7 @@ def main():
     parser.add_argument(
         "output",
         type=Path,
-        help="new .rpp file, or folder for the project, its audio files and a report",
+        help="new .RPP file, or folder for the project, its audio files and a report",
     )
     parser.add_argument(
         "-s",
@@ -48,7 +48,7 @@ def main():
     if files:
         exs2sfz.convert_song(song, library.LIBRARY, files)
     effects.convert_song(song, files)
-    if args.output.suffix == ".rpp":
+    if args.output.suffix.upper() == ".RPP":
         with open(args.output, "x", encoding="utf-8") as f:
             f.write(rpp.write(song))
     else:
