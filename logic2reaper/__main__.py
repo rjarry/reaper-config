@@ -17,6 +17,8 @@ def report(song: Song) -> list[str]:
         for p in track.plugins:
             line = f"{track.name}: plugin {p.name!r} preset {p.preset!r}"
             names = [effect.name for effect in track.effects if effect.source is p]
+            if p.name.startswith("EXS24") and track.sfz:
+                names.append(track.sfz)
             if names:
                 line += f" replaced with {' and '.join(names)}"
             lines.append(line)
