@@ -72,6 +72,8 @@ install: check-folders check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN)
 	cp config/libSwell-user.colortheme $(REAPER_DIR)/
 	[ $(REAPER_DIR)/reaper-kb.ini -ef config/reaper-kb.ini ] || \
 		ln -s --backup=numbered $(CURDIR)/config/reaper-kb.ini $(REAPER_DIR)/reaper-kb.ini
+	mkdir -p $(REAPER_DIR)/Cursors
+	cp config/cursors/*.cur $(REAPER_DIR)/Cursors/
 	mkdir -p $(SCRIPTS)
 	ln -sfn $(CURDIR)/config/scripts $(SCRIPTS)/reaper-config
 	mkdir -p $(EFFECTS)

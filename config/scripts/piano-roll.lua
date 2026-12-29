@@ -18,7 +18,9 @@ local drag -- velocity change in progress
 local forward_up = false
 -- in seconds: time before the first sound, a click is shorter, and between two sounds
 local DELAY, PERIOD = 0.5, 1.0
-local CURSOR = r.JS_Mouse_LoadCursor(32645) -- up/down arrow, REAPER's own for velocity
+-- the one that REAPER also uses for its own velocity drag
+local CURSOR = r.JS_Mouse_LoadCursorFromFile(r.GetResourcePath() .. "/Cursors/midi_vel.cur")
+	or r.JS_Mouse_LoadCursor(32645) -- up/down arrow
 local MIDI_FILE = r.GetResourcePath() .. "/velocity.mid"
 
 -- Return the scroll position and zoom, which are only stored in the item.
