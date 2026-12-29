@@ -1,28 +1,36 @@
 -- Boxes above the bar numbers of the ruler: one for each constant tempo in the first
 -- row, and for each time signature in the second. Their value stays visible when
--- their start is scrolled out. Double-click on a box to change it.
+-- their start is scrolled out. Drag a box to move its start. Double-click or right-click
+-- on its value to edit it, elsewhere to insert a change. The loop region covers the
+-- numbers.
 
 local r = reaper
 local ID = 1005 -- of the window of the ruler
 local ROW = 18 -- height of the boxes in pixels
 -- Height of the ruler and top of its bar numbers, measured with rulerlayout=34820
 local LAYOUTS = {
-	{ height = 76, numbers = 50 }, -- constant tempo and signature
-	{ height = 68, numbers = 42 }, -- with changes
-	{ height = 124, numbers = 98 }, -- constant, with markers or regions
-	{ height = 116, numbers = 90 }, -- with both
+	{ height = 76, numbers = 52 }, -- constant tempo and signature
+	{ height = 68, numbers = 44 }, -- with changes
+	{ height = 124, numbers = 100 }, -- constant, with markers or regions
+	{ height = 116, numbers = 92 }, -- with both
 }
 local BACKGROUND, TEXT = 0xFF2A2A2A, 0xFFE6E6E6
 -- two shades, for the boxes that follow each other
 local TEMPO, SIGNATURE = { 0xFF33465A, 0xFF3D536A }, { 0xFF4A3F5C, 0xFF574B6C }
-local CLICK = "WM_LBUTTONDBLCLK"
+local LOOP = 0x70D9A520
+local PRESS, DOUBLE, RIGHT = "WM_LBUTTONDOWN", "WM_LBUTTONDBLCLK", "WM_RBUTTONDOWN"
+local MESSAGES = { PRESS, DOUBLE, RIGHT, "WM_RBUTTONUP" }
 
 local gdi_font = r.JS_GDI_CreateFont(12, 500, 0, false, false, false, "Inter")
 local font = r.JS_LICE_CreateFont()
 r.JS_LICE_SetFontFromGDI(font, gdi_font, "")
 r.JS_LICE_SetFontColor(font, TEXT)
 
-local hwnd, bitmap, size, last_state, last_try, last_click
+local hwnd, bitmap, size, last_state, last_try
+local last_message = {} -- time of the last one of each type
+-- The mouse is over the boxes, which hide its clicks from REAPER. Used in loop.lua.
+OVER_BOXES = nil
+local drag -- box that is dragged: start, new start and time under the mouse when pressed
 
 local function number(bpm)
 	return (string.format("%.2f", bpm):gsub("%.?0+$", ""))
@@ -88,63 +96,169 @@ local function rows()
 	return bottom - 2 * ROW, bottom - ROW, bottom
 end
 
+-- Move the start of the box which is dragged, without changing the project.
+local function preview(boxes)
+	for _, box in ipairs(boxes) do
+		if drag and box.time == drag.from then
+			box.time = drag.to
+		end
+	end
+	table.sort(boxes, function(a, b)
+		return a.time < b.time
+	end)
+	return boxes
+end
+
 local function draw(width, height, start, zoom)
 	local tempos, signatures = read()
-	local first, second = rows()
+	local first, second, bottom = rows()
 	r.JS_LICE_FillRect(bitmap, 0, 0, width, 2 * ROW, BACKGROUND, 1, "COPY")
-	draw_row(tempos, TEMPO, 0, start, zoom, width)
-	draw_row(signatures, SIGNATURE, second - first, start, zoom, width)
+	draw_row(preview(tempos), TEMPO, 0, start, zoom, width)
+	draw_row(preview(signatures), SIGNATURE, second - first, start, zoom, width)
+	r.JS_LICE_FillRect(bitmap, 0, 2 * ROW, width, height - bottom, 0, 1, "COPY")
+	local loop_start, loop_end = r.GetSet_LoopTimeRange(false, true, 0, 0, false)
+	local left = math.max(0, math.floor((loop_start - start) * zoom + 0.5))
+	local right = math.min(width, math.floor((loop_end - start) * zoom + 0.5))
+	if right > left then
+		r.JS_LICE_FillRect(
+			bitmap, left, 2 * ROW, right - left, height - bottom, LOOP, 1, "COPY"
+		)
+	end
 	r.JS_Window_InvalidateRect(hwnd, 0, 0, width, height, false)
 end
 
--- Open the window of REAPER that changes the marker at the start of a box.
-local function edit(x, y, start, zoom)
-	local _, second = rows()
+-- Return the start and the text of the box at this time.
+local function box_start(time, is_tempo)
 	local tempos, signatures = read()
-	local time = 0
-	for _, box in ipairs(y < second and tempos or signatures) do
-		if (box.time - start) * zoom <= x then
-			time = box.time
+	local found
+	for _, box in ipairs(is_tempo and tempos or signatures) do
+		if box.time <= time then
+			found = box
 		end
 	end
+	return found.time, found.text
+end
+
+-- Tempos change on the grid, signatures at the start of a bar.
+local function snap(time, is_tempo)
+	time = math.max(0, time)
+	if is_tempo then
+		return r.SnapToGrid(0, time)
+	end
+	local beat, bar, beats = r.TimeMap2_timeToBeats(0, time)
+	return r.TimeMap2_beatsToTime(0, 0, beat < beats / 2 and bar or bar + 1)
+end
+
+-- Return the marker at this time, and whether it changes the signature.
+local function marker_at(time)
+	local i = r.FindTempoTimeSigMarker(0, time + 1e-6)
+	local found, start, _, _, _, top = r.GetTempoTimeSigMarker(0, i)
+	if found and math.abs(start - time) < 1e-6 then
+		return i, top > 0
+	end
+end
+
+local function move_marker(from, to)
+	local i = marker_at(from)
+	local _, _, _, _, tempo, top, bottom, linear = r.GetTempoTimeSigMarker(0, i)
+	local beat, bar = r.TimeMap2_timeToBeats(0, to)
+	r.Undo_BeginBlock()
+	r.SetTempoTimeSigMarker(
+		0, i, -1, bar, beat, tempo, math.max(0, top), math.max(0, bottom), linear
+	)
+	r.UpdateTimeline()
+	r.Undo_EndBlock("Move tempo/time signature marker", -1)
+end
+
+-- Open the window of REAPER that changes the marker at this time, or inserts one.
+local function edit(time)
 	local cursor = r.GetCursorPosition()
 	r.SetEditCurPos(time, false, false)
 	r.Main_OnCommand(40256, 0) -- Tempo envelope: Insert tempo/time signature marker
 	r.SetEditCurPos(cursor, false, false)
 end
 
-local function click(start, zoom)
-	local _, _, time, w_low, w_high, x, y = r.JS_WindowMessage_Peek(hwnd, CLICK)
-	if time == last_click then
-		return
+-- Return the position of a new message of this type in the ruler.
+local function received(message)
+	local _, _, time, _, _, x, y = r.JS_WindowMessage_Peek(hwnd, message)
+	if time ~= last_message[message] then
+		last_message[message] = time
+		return x, y
 	end
-	last_click = time
-	local first, _, bottom = rows()
-	if y >= first and y < bottom then
-		edit(x, y, start, zoom)
-	else
-		r.JS_WindowMessage_Post(hwnd, CLICK, w_low, w_high, x, y)
+end
+
+local function mouse(start, zoom)
+	local first, second, bottom = rows()
+	local mouse_x, mouse_y = r.JS_Window_ScreenToClient(hwnd, r.GetMousePosition())
+	local over = mouse_y >= first and mouse_y < bottom
+	if over ~= OVER_BOXES then
+		OVER_BOXES = over
+		for _, message in ipairs(MESSAGES) do
+			r.JS_WindowMessage_PassThrough(hwnd, message, not over)
+		end
+	end
+	if drag then
+		local to = drag.from
+		if math.abs(mouse_x - drag.x) > 3 then
+			drag.x = -math.huge -- it is not a click anymore
+			local moved = start + mouse_x / zoom - drag.pressed
+			to = snap(drag.from + moved, drag.is_tempo)
+		end
+		if to == drag.from or to > 0 and not marker_at(to) then
+			drag.to = to
+		end
+		if r.JS_Mouse_GetState(1) == 0 then
+			if drag.to ~= drag.from then
+				move_marker(drag.from, drag.to)
+			end
+			drag, last_state = nil, nil
+		end
+	end
+	for _, message in ipairs({ PRESS, DOUBLE, RIGHT }) do
+		local x, y = received(message)
+		if x and y >= first and y < bottom then
+			local time, is_tempo = start + x / zoom, y < second
+			local from, text = box_start(time, is_tempo)
+			if message ~= PRESS then
+				local left = math.max(0, (from - start) * zoom)
+				local on_text = x < left + 5 + 7 * #text -- about 7 pixels per digit
+				edit(on_text and from or snap(time, is_tempo))
+			elseif from > 0 then
+				local _, has_signature = marker_at(from)
+				drag = {
+					from = from,
+					to = from,
+					pressed = time,
+					x = x,
+					is_tempo = not has_signature,
+				}
+			end
+		end
 	end
 end
 
 local function detach()
 	if hwnd and r.JS_Window_IsWindow(hwnd) then
-		r.JS_WindowMessage_Release(hwnd, CLICK)
+		for _, message in ipairs(MESSAGES) do
+			r.JS_WindowMessage_Release(hwnd, message)
+		end
 		r.JS_Composite_Unlink(hwnd, bitmap, true)
 	end
 	if bitmap then
 		r.JS_LICE_DestroyBitmap(bitmap)
 	end
-	hwnd, bitmap, last_state = nil, nil, nil
+	hwnd, bitmap, last_state, OVER_BOXES, drag = nil, nil, nil, nil, nil
 end
 
-local function attach(window, width)
+local function attach(window, width, height)
 	hwnd = window
-	local h = 2 * ROW
+	local h = height - rows()
 	bitmap = r.JS_LICE_CreateBitmap(true, width, h)
 	r.JS_Composite(hwnd, 0, rows(), width, h, bitmap, 0, 0, width, h, true)
-	r.JS_WindowMessage_Intercept(hwnd, CLICK, false)
-	_, _, last_click = r.JS_WindowMessage_Peek(hwnd, CLICK)
+	for _, message in ipairs(MESSAGES) do
+		r.JS_WindowMessage_Intercept(hwnd, message, true)
+		received(message)
+	end
 end
 
 local function set_height()
@@ -171,15 +285,19 @@ local function loop()
 	local _, width, height = r.JS_Window_GetClientSize(window)
 	if window ~= hwnd or size ~= width .. "x" .. height then
 		detach()
-		attach(window, width)
+		attach(window, width, height)
 		size = width .. "x" .. height
 	end
 	local start = r.GetSet_ArrangeView2(0, false, 0, 0)
 	local zoom = r.GetHZoomLevel()
-	click(start, zoom)
+	mouse(start, zoom)
 	local project, changes = r.EnumProjects(-1), r.GetProjectStateChangeCount(0)
 	local state = table.concat(
-		{ tostring(project), changes, start, zoom, r.Master_GetTempo() }, " "
+		{
+			tostring(project), changes, start, zoom, r.Master_GetTempo(),
+			drag and drag.to or 0, r.GetSet_LoopTimeRange(false, true, 0, 0, false),
+		},
+		" "
 	)
 	if state ~= last_state then
 		last_state = state

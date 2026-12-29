@@ -63,7 +63,9 @@ folder):
     are in `config/mouse.ini`, with the one that changes the fades of all
     selected items.
   - `ruler.lua` shows the tempos and time signatures as boxes above the bar
-    numbers. Double-click on a box to change it. The lanes of markers and
+    numbers. Drag a box to move its start. Double-click or right-click on its
+    value to edit it, or elsewhere to insert a change under the mouse. Tempos
+    move on the grid, and signatures from bar to bar. The lanes of markers and
     regions only appear in projects that have some.
 - The effects of `config/effects`, used by the converted songs, are linked in
   the `Effects` folder.

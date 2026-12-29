@@ -12,7 +12,7 @@ local function clicked_time()
 	local pressed, released = down and not was_down, was_down and not down
 	was_down = down
 	if pressed or released then
-		local in_ruler = r.BR_GetMouseCursorContext() == "ruler"
+		local in_ruler = r.BR_GetMouseCursorContext() == "ruler" and not OVER_BOXES
 		local x = r.GetMousePosition()
 		if pressed then
 			press = in_ruler and x or nil
