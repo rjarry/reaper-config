@@ -8,11 +8,12 @@ local r = reaper
 local ID = 1005 -- of the window of the ruler
 local ROW = 18 -- height of the boxes in pixels
 -- Height of the ruler and top of its bar numbers, measured with rulerlayout=34820
+-- and uiscale=1.1
 local LAYOUTS = {
-	{ height = 76, numbers = 52 }, -- constant tempo and signature
-	{ height = 68, numbers = 44 }, -- with changes
-	{ height = 124, numbers = 100 }, -- constant, with markers or regions
-	{ height = 116, numbers = 92 }, -- with both
+	{ height = 76, numbers = 53 }, -- constant tempo and signature
+	{ height = 68, numbers = 45 }, -- with changes
+	{ height = 124, numbers = 104 }, -- constant, with markers or regions
+	{ height = 116, numbers = 96 }, -- with both
 }
 local BACKGROUND, TEXT = 0xFF2A2A2A, 0xFFE6E6E6
 -- two shades, for the boxes that follow each other

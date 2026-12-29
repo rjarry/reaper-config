@@ -50,6 +50,19 @@ def set_parameters(text: str, params: dict[str, str]) -> str:
     return text
 
 
+def set_elements(text: str, elements: dict[str, str]) -> str:
+    for name, value in elements.items():
+        text, n = re.subn(
+            rf"^(\s*set\s+{re.escape(name)}[ \t]+).*",
+            rf"\g<1>{value}",
+            text,
+            flags=re.MULTILINE,
+        )
+        if n != 1:
+            raise ValueError(f"{name}: not set once in this theme")
+    return text
+
+
 def gradient(stops: dict[int, bytes], value: int) -> bytes:
     """
     Return the color between the two closest stops.
@@ -144,7 +157,8 @@ def main():
                 name = f"{dst.stem}.ReaperTheme"
             elif name.endswith("/rtconfig.txt"):
                 text = data.decode("latin-1")
-                data = set_parameters(text, prefs["rtconfig"]).encode("latin-1")
+                text = set_parameters(text, prefs["rtconfig"])
+                data = set_elements(text, prefs["rtconfig set"]).encode("latin-1")
             elif name.endswith("/midi_note_colormap.png"):
                 data = set_velocity_colors(data, prefs["velocity"])
             elif "/toolbar_" in name and name.endswith(".png"):

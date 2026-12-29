@@ -22,6 +22,15 @@ class ThemeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             theme.set_parameters(text, {"fg": "20"})
 
+    def test_elements(self):
+        text = "set mcp.fxlist.font \t+ [1]\n\tset mcp.fxlist.margin [3]\n"
+        self.assertEqual(
+            theme.set_elements(text, {"mcp.fxlist.font": "[16]"}),
+            "set mcp.fxlist.font \t[16]\n\tset mcp.fxlist.margin [3]\n",
+        )
+        with self.assertRaises(ValueError):
+            theme.set_elements(text, {"fxlist.font": "[16]"})
+
     def png(self, width, height, kind, rows):
         def chunk(name, data):
             return struct.pack(">I", len(data)) + name + data + b"\0" * 4

@@ -1,10 +1,13 @@
 -- Piano roll like Logic: drag a note up or down with the right button to change the
 -- velocity of the selected notes. The one under the mouse is played until the button is
--- released. Double-click on the handle that resizes the piano roll to close it.
+-- released. Double-click on the handle that resizes the piano roll to close it. The
+-- first one that opens is zoomed in, the next ones have the same zoom.
 
 local r = reaper
 local VIEW = 1001 -- id of the window with the notes
-local RULER = 64 -- its height in pixels, at the top of the same window
+local _, scale = r.get_config_var_string("uiscale")
+local RULER = math.floor(64 * tonumber(scale)) -- its height, at the top of the same window
+local ROW = 12 -- default height of the notes in pixels
 local DOWN, UP = "WM_RBUTTONDOWN", "WM_RBUTTONUP"
 local DOUBLE = "WM_LBUTTONDBLCLK"
 
@@ -260,6 +263,19 @@ local function close_on_double_click(editor)
 	end
 end
 
+local zoomed = false
+
+-- Make room for the velocity numbers. There is no setting for the default zoom.
+local function zoom_once(editor, take)
+	local view = not zoomed and read_view(take)
+	if view then
+		zoomed = true
+		if view.height == ROW then
+			r.MIDIEditor_OnCommand(editor, 40111) -- View: Zoom in vertically
+		end
+	end
+end
+
 local function loop()
 	r.defer(loop)
 	close_on_double_click(r.MIDIEditor_GetActive())
@@ -274,6 +290,7 @@ local function loop()
 		detach()
 		attach(window)
 	end
+	zoom_once(editor, take)
 	right_button(take)
 end
 
