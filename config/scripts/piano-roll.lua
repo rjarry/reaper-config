@@ -162,7 +162,7 @@ local function end_drag(up)
 	if drag.moved then
 		local item = r.GetMediaItemTake_Item(drag.take)
 		r.Undo_OnStateChange_Item(0, "Change note velocity", item)
-	elseif not played then
+	elseif up and not played then
 		-- only a click: let REAPER show its menu
 		post(DOWN, drag.message)
 		post(UP, up)
@@ -184,13 +184,17 @@ local function right_button(take, view)
 	if drag then
 		continue_drag()
 	end
-	if up then
-		if drag then
+	if drag then
+		-- the message goes to another window if the mouse is not over the notes anymore
+		local released = r.JS_Mouse_GetState(2) == 0
+		if up or released and drag.released then
 			end_drag(up)
-		elseif forward_up then
-			post(UP, up)
-			forward_up = false
+		else
+			drag.released = released -- the message may still come
 		end
+	elseif up and forward_up then
+		post(UP, up)
+		forward_up = false
 	end
 end
 
