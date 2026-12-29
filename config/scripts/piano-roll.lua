@@ -10,6 +10,7 @@ local RULER = math.floor(64 * tonumber(scale)) -- its height, at the top of the 
 local ROW = 12 -- default height of the notes in pixels
 local DOWN, UP = "WM_RBUTTONDOWN", "WM_RBUTTONUP"
 local DOUBLE = "WM_LBUTTONDBLCLK"
+local SET_CURSOR = "WM_SETCURSOR"
 
 local hwnd
 local peeked = { [DOWN] = 0, [UP] = 0 }
@@ -17,6 +18,7 @@ local drag -- velocity change in progress
 local forward_up = false
 -- in seconds: time before the first sound, a click is shorter, and between two sounds
 local DELAY, PERIOD = 0.5, 1.0
+local CURSOR = r.JS_Mouse_LoadCursor(32645) -- up/down arrow, REAPER's own for velocity
 local MIDI_FILE = r.GetResourcePath() .. "/velocity.mid"
 
 -- Return the scroll position and zoom, which are only stored in the item.
@@ -133,6 +135,8 @@ local function start_drag(take, note, message)
 		take = take, note = note, y = y, change = 0, message = message, notes = {},
 		next_sound = r.time_precise() + DELAY,
 	}
+	r.JS_WindowMessage_Intercept(hwnd, SET_CURSOR, false) -- keep REAPER from changing it
+	r.JS_Mouse_SetCursor(CURSOR)
 	each_note(take, function(i, _, _, _, velocity, is_selected)
 		if is_selected then
 			drag.notes[i] = velocity
@@ -162,6 +166,7 @@ local function continue_drag()
 end
 
 local function end_drag(up)
+	r.JS_WindowMessage_Release(hwnd, SET_CURSOR)
 	local played = drag.preview
 	stop_sound()
 	if drag.moved then
@@ -208,7 +213,7 @@ end
 local function detach()
 	stop_sound()
 	if hwnd and r.JS_Window_IsWindow(hwnd) then
-		r.JS_WindowMessage_Release(hwnd, DOWN .. "," .. UP)
+		r.JS_WindowMessage_Release(hwnd, DOWN .. "," .. UP .. "," .. SET_CURSOR)
 	end
 	hwnd, drag = nil, nil
 end
