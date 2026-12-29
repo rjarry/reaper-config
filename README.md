@@ -69,8 +69,9 @@ folder):
     dragged up or down with the right button. Its value is shown next to the
     mouse and it plays with the instrument of its track. Double-click on the
     handle at the top of the piano roll to close it. The gestures of the left
-    button are in `config/mouse.ini`, with the one that changes the fades of all
-    selected items.
+    button are in `config/mouse.ini`, with those of the arrange view: Alt+click or
+    Alt+drag on a track creates a MIDI item, Alt+drag on an item copies it, and
+    dragging a fade changes the fades of all selected items.
   - `ruler.lua` shows the tempos and time signatures as boxes above the bar
     numbers. Drag a box to move its start. Double-click or right-click on its
     value to edit it, or elsewhere to insert a change under the mouse. Tempos
