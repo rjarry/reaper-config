@@ -99,7 +99,7 @@ def project() -> bytes:
     outside = event(32, _00=b"\x90", _04=le32(38400 + 960), _0b=b"\x50\x3c")
     tempo = event(32, _00=b"\x60", _04=le32(38400), _10=le32(600000))
     faster = event(32, _00=b"\x60", _04=le32(38400 + 3840), _10=le32(1200000))
-    meter = event(80, _00=b"\x30", _0b=b"\2\3")
+    meter = event(80, _00=b"\x30", _04=le32(960), _0b=b"\2\3")
     body = (
         record("MSeq", 3, 0, sequence("tempo"))
         + record("EvSq", 3, 0, words(tempo, faster))
@@ -184,6 +184,7 @@ def legacy_project(order: str) -> bytes:
             _00=("H", 814 + len(rows)),
             _220=("H", color << 8),
             _254=("I", length),
+            _2f8=("i", -960 if rows else 0),
         )
         head[0x10 : 0x10 + len(name)] = name
         return bytes(head) + rows + swap(words(*evs))
@@ -201,7 +202,7 @@ def legacy_project(order: str) -> bytes:
     )
     note = event(32, _00=b"\x93", _04=le32(38400 + 480), _0b=b"\x50\x3c", _1c=le32(240))
     tempo = event(32, _00=b"\x60", _04=le32(38400), _10=le32(600000))
-    meter = event(80, _00=b"\x30", _0b=b"\2\3")
+    meter = event(80, _00=b"\x30", _04=le32(960), _0b=b"\2\3")
     row = struct_(60, _08=("I", 4 * 22))
     row[0] = 1
     obj = struct_(
@@ -260,6 +261,7 @@ def lso_project(order: str) -> bytes:
         struct.pack_into(order + "H", head, 0, 0xB2 + len(rows))
         struct.pack_into(order + "HH", head, 0x20, color << 8, len(rows))
         struct.pack_into(order + "I", head, 0x50, length << 8)
+        struct.pack_into(order + "i", head, 0xA8, -960 << 8 if rows else 0)
         head[0x2D : 0x2D + len(name)] = name
         evs += ((0x7FFFFFF1, 0),)
         return head + rows + b"".join(struct.pack(order + "IH", *e) for e in evs)
@@ -281,7 +283,7 @@ def lso_project(order: str) -> bytes:
     else:
         value = 0x80000000 | bpm, 0
     tempo = (38400 << 8 | 0x60, 0), (0x80000000, 0), value
-    meter = (0x10, 0x83 << 8 | 2)  # with a flag
+    meter = (960 << 8 | 0x10, 0x83 << 8 | 2)  # with a flag
     marker = ((38400 + 960) << 8 | 0x12, 0), (0x80000000, 0), (back(4 * 2), 0)
     row = struct.pack(order + "BxxxHH12x", 1, 0xFFFF, 4 * 22)
     obj = bytearray(0xC4)
@@ -327,7 +329,7 @@ class LegacyTest(unittest.TestCase):
         song = logicx.Importer("a.logic", records).convert()
         self.assertEqual(song.warnings, [])
         self.assertEqual(song.tempos, [(0, 60.0)])
-        self.assertEqual(song.meters, [(0, 3, 4)])
+        self.assertEqual(song.meters, [(0, 1, 4), (960, 3, 4)])
         track, bus = song.tracks
         self.assertEqual((bus.name, bus.volume, bus.sends), ("Bus 1", 1.0, []))
         self.assertEqual(track.sends, [(bus, 0.25)])
@@ -351,7 +353,7 @@ class LegacyTest(unittest.TestCase):
         for order in "<>":
             with self.subTest(order=order):
                 song = self.check(lso.Lso(lso_project(order)).translate())
-                self.assertEqual(song.markers, [(960, "Fin d\u00e9but")])
+                self.assertEqual(song.markers, [(1920, "Fin d\u00e9but")])
 
     def test_unused_bus(self):
         records = lso.Lso(lso_project("<")).translate()

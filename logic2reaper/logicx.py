@@ -7,6 +7,7 @@ import os
 import re
 import struct
 from collections import Counter
+from fractions import Fraction
 from pathlib import Path
 
 from . import legacy, lso, palette, projectdata
@@ -18,6 +19,7 @@ from .projectdata import (
     events,
     pstr,
     s8,
+    s32,
     u16,
     u32,
 )
@@ -48,6 +50,7 @@ class Sequence:
         tail = self.header[0x12 + size + size % 2 :]
         self.color = palette.region_color(tail[9])
         self.length = u32(tail, 0x3C)
+        self.start = s32(tail, 0xE0)
         self.rows: list[bytes] = []
         self.events: list[bytes] = []
 
@@ -192,6 +195,8 @@ class Importer:
         return name
 
     def convert(self) -> Song:
+        # the first bar is not always at the start of the song
+        self.origin = EVENT_ORIGIN + self.sequences[ARRANGE].start
         song = Song(
             name=self.bundle.stem,
             tempos=self.tempos(),
@@ -237,20 +242,35 @@ class Importer:
         return song
 
     def tempos(self) -> list[tuple[int, float]]:
-        points = {
-            u32(ev, 4) - EVENT_ORIGIN: u32(ev, 0x10) / 10000
+        events = {
+            u32(ev, 4) - self.origin: u32(ev, 0x10) / 10000
             for ev in self.sequences[TEMPO].events
             if ev[0] == 0x60
         }
-        return sorted(points.items())
+        points = sorted(events.items())
+        first = max((p for p in points if p[0] <= 0), default=points[0])
+        return [(0, first[1]), *(p for p in points if p[0] > max(0, first[0]))]
 
     def meters(self) -> list[tuple[int, int, int]]:
-        points: dict[int, tuple[int, int]] = {}
-        for ev in self.sequences[METER].events:
-            if ev[0] == 0x30:
-                tick = u32(ev, 4) - EVENT_ORIGIN if points else 0
-                points[tick] = (ev[0x0C] & 0x7F, 2 ** ev[0x0B])
-        return [(tick, *sig) for tick, sig in sorted(points.items())]
+        events = {
+            u32(ev, 4) - self.origin: (ev[0x0C] & 0x7F, 2 ** ev[0x0B])
+            for ev in self.sequences[METER].events
+            if ev[0] == 0x30
+        }
+        points = [(tick, *sig) for tick, sig in sorted(events.items())]
+        first = max((p for p in points if p[0] <= 0), default=points[0])
+        tick, num, den = first
+        meters = [(0, num, den)]
+        # the song can start in the middle of a bar
+        if pickup := tick % (4 * TICKS * num // den):
+            whole = Fraction(pickup, 4 * TICKS)
+            beat = max(4, whole.denominator)
+            if beat > 64:
+                self.warnings.append("bars are not aligned with the regions")
+            else:
+                meters = [(0, int(whole * beat), beat), (pickup, num, den)]
+        later = [p for p in points if p[0] > max(0, tick)]
+        return [m for m in meters if not later or m[0] < later[0][0]] + later
 
     def markers(self) -> list[tuple[int, str]]:
         if MARKERS not in self.sequences:
@@ -265,7 +285,7 @@ class Importer:
             if ev[0] == 0x12:
                 name = rtf_text(texts.get(u32(ev, 0x10), ""))
                 name = name.replace("##", str(len(markers) + 1))
-                markers.append((max(0, u32(ev, 4) - EVENT_ORIGIN), name))
+                markers.append((max(0, u32(ev, 4) - self.origin), name))
         return markers
 
     def track(self, row: bytes) -> Track:

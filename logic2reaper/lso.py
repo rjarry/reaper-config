@@ -126,6 +126,7 @@ class Lso(Legacy):
             self.mac_name(offset + 0x2D),
             self.get("H", offset + 0x20) >> 8,
             self.get("I", offset + 0x50) >> 8,
+            self.get("i", offset + 0xA8) >> 8,
             [
                 (self.data[row], self.get("H", row + 6))
                 for row in range(end - rows, end, ROW)

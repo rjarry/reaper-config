@@ -47,6 +47,7 @@ class Sequence(NamedTuple):
     name: bytes
     color: int
     length: int
+    start: int  # of the song from its first bar, only set in the arrangement
     rows: list[tuple[int, int]]  # type, mixer object
     words: list[bytes]  # events
 
@@ -145,6 +146,7 @@ class Legacy:
             self.name(offset + 0x10, self.wide),
             self.get("H", offset + 0x220) >> 8,
             self.get("I", offset + (0x250 if self.wide else 0x254)),
+            self.get("i", offset + (0x2F4 if self.wide else 0x2F8)),
             [
                 (self.data[row], self.get("I", row + 8))
                 for row in range(end - ROW * rows, end, ROW)
@@ -163,7 +165,7 @@ class Legacy:
         elif color != 127:
             color = 0
         payload += bytes(len(name) % 2 + 9) + bytes([color]) + bytes(0x3C - 10)
-        payload += struct.pack("<I", seq.length)
+        payload += struct.pack("<I160xi", seq.length, seq.start)
         idx = number << 18
         self.add("MSeq", idx, payload, cls)
         for row in seq.rows:

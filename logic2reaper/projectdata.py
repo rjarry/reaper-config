@@ -36,6 +36,10 @@ def s8(b: bytes, o: int) -> int:
     return int.from_bytes(b[o : o + 1], "little", signed=True)
 
 
+def s32(b: bytes, o: int) -> int:
+    return int.from_bytes(b[o : o + 4], "little", signed=True)
+
+
 def pstr(b: bytes, o: int) -> str:
     return b[o + 2 : o + 2 + u16(b, o)].decode("utf-8", "replace")
 
