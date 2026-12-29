@@ -1,0 +1,22 @@
+; Changes to the mixer that theme.py adds at the end of the same macros of the
+; default theme. Positions are [x y width height], "." is the previous value.
+
+; mute and solo below the record button instead of on the right of the fader
+macro drawMcp
+set mcp.mute				mcpForm{0}==3 + + [mcp.custom.sectionPan mcp.custom.sectionBottom] [centW] * Scale [-22 -26 20 20]
+set mcp.solo				mcpForm{0}==3 + + [mcp.custom.sectionPan mcp.custom.sectionBottom] [centW] * Scale [2 -26 20 20]
+set mcp.meter				mcpForm{0}==3 + . * Scale [4 0 8 -26]
+set mcp.recmon				mcpForm{0}==3 + . * Scale [8 -26]
+; it is a knob when there is no room for a fader
+set mcp.volume				mcpForm{0}==3 mcp.volume{2}==mcp.volume{3} . + . * Scale [21 0 0 -26]
+set mcp.recarm				mcpForm{0}==3 + . * Scale [21 -26]
+endMacro
+
+; the same, below the meter
+macro drawMasterMcp
+set master.mcp.meter		+ . * Scale [0 0 24 -26]
+set master.mcp.volume		+ . * Scale [26 0 0 -26]
+set master.mcp.label		+ . * Scale [0 0 26]
+set master.mcp.mute			+ + [master.mcp.label master.mcp.label] * 0.5 [master.mcp.label{2}] * Scale [-22 -26 20 20]
+set master.mcp.solo			+ + [master.mcp.label master.mcp.label] * 0.5 [master.mcp.label{2}] * Scale [2 -26 20 20]
+endMacro

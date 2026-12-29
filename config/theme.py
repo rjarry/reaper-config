@@ -54,13 +54,27 @@ def set_parameters(text: str, params: dict[str, str]) -> str:
 def set_elements(text: str, elements: dict[str, str]) -> str:
     for name, value in elements.items():
         text, n = re.subn(
-            rf"^(\s*set\s+{re.escape(name)}[ \t]+).*",
-            rf"\g<1>{value}",
+            rf"^\s*(set|masterMcpFollow)\s+{re.escape(name)}[ \t].*",
+            f"set {name} {value}",
             text,
             flags=re.MULTILINE,
         )
         if n != 1:
             raise ValueError(f"{name}: not set once in this theme")
+    return text
+
+
+def extend_macros(text: str, changes: str) -> str:
+    """
+    Add lines at the end of the macros which have the same name. One macro of the
+    default theme also ends the layout that calls it.
+    """
+    for name, lines in re.findall(r"(?ms)^macro (\w+)\n(.*?)^endMacro", changes):
+        pattern = rf"(?ms)^macro {name}\b.*?(?=^(endLayout\s+)?endMacro)"
+        macro = re.search(pattern, text)
+        if not macro:
+            raise ValueError(f"{name}: no such macro in this theme")
+        text = text[: macro.end()] + lines + text[macro.end() :]
     return text
 
 
@@ -204,6 +218,7 @@ def set_highlight(png: bytes, value: str) -> bytes:
 def main():
     changes, src, dst = map(Path, sys.argv[1:])
     prefs = ini.parse(changes.read_text().splitlines())
+    mixer = changes.with_name("mixer.rtconfig").read_text()
     colors = {k: color(v) for k, v in prefs["color theme"].items()}
     with (
         zipfile.ZipFile(src) as old,
@@ -221,7 +236,8 @@ def main():
             elif name.endswith("/rtconfig.txt"):
                 text = data.decode("latin-1")
                 text = set_parameters(text, prefs["rtconfig"])
-                data = set_elements(text, prefs["rtconfig set"]).encode("latin-1")
+                text = set_elements(text, prefs["rtconfig set"])
+                data = extend_macros(text, mixer).encode("latin-1")
             elif name.endswith("/midi_note_colormap.png"):
                 data = set_velocity_colors(data, prefs["velocity"])
             elif name.endswith("/meter_strip_v.png"):

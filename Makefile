@@ -64,6 +64,8 @@ install: check-folders check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN)
 	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" SONGS="$(SONGS)" \
 		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
 	python3 config/merge-ini.py config/mouse.ini $(REAPER_DIR)/reaper-mouse.ini
+	touch $(REAPER_DIR)/reaper-menu.ini
+	python3 config/merge-ini.py config/menu.ini $(REAPER_DIR)/reaper-menu.ini
 	python3 -B -m logic2reaper.library "$(SAMPLES)"
 	python3 -B config/theme.py config/theme.ini $(THEMES)/Default_7.0.ReaperThemeZip \
 		$(THEMES)/Logic.ReaperThemeZip

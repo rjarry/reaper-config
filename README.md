@@ -39,8 +39,11 @@ folder):
   - The ruler shows bar numbers without time. Items have no buttons, and their
     name is inside.
 - A dark theme that looks like Logic Pro X is created from the default theme of
-  REAPER and selected. Its colors and text sizes are in `config/theme.ini`. The
+  REAPER and selected. Its colors and text sizes are in `config/theme.ini`, the
+  position of the buttons of the mixer in `config/mixer.rtconfig`. The
   ones of the menus and dialogs are in `config/libSwell-user.colortheme`.
+- Most buttons are hidden, also in `config/theme.ini`. The ones left in the main
+  toolbar are in `config/menu.ini`. Effects are added in the mixer.
 - The scripts of `config/scripts` are linked in the `Scripts` folder. The ones
   that keep running are started with REAPER, the others have a shortcut:
   - `control-bar.lua` replaces the transport with a bar that looks like the one

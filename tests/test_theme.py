@@ -24,9 +24,13 @@ class ThemeTest(unittest.TestCase):
 
     def test_elements(self):
         text = "set mcp.fxlist.font \t+ [1]\n\tset mcp.fxlist.margin [3]\n"
+        text += "masterMcpFollow master.mcp.io 20 32\n"
         self.assertEqual(
-            theme.set_elements(text, {"mcp.fxlist.font": "[16]"}),
-            "set mcp.fxlist.font \t[16]\n\tset mcp.fxlist.margin [3]\n",
+            theme.set_elements(
+                text, {"mcp.fxlist.font": "[16]", "master.mcp.io": "[0]"}
+            ),
+            "set mcp.fxlist.font [16]\n\tset mcp.fxlist.margin [3]\n"
+            "set master.mcp.io [0]\n",
         )
         with self.assertRaises(ValueError):
             theme.set_elements(text, {"fxlist.font": "[16]"})
@@ -66,6 +70,15 @@ class ThemeTest(unittest.TestCase):
         pixels = self.pixels(theme.draw_meter(prefs))
         self.assertEqual(pixels[1 + 9 : 1 + 15], bytes([0x38] * 3 + [255, 0, 0]))
         self.assertEqual(pixels[-3:], bytes([0, 255, 0]))
+
+    def test_macros(self):
+        text = "macro a X\nset x 1\nendLayout\n\nendMacro\nmacro ab\nendMacro\n"
+        self.assertEqual(
+            theme.extend_macros(text, "; comment\nmacro a\nset x 2\nendMacro\n"),
+            "macro a X\nset x 1\nset x 2\nendLayout\n\nendMacro\nmacro ab\nendMacro\n",
+        )
+        with self.assertRaises(ValueError):
+            theme.extend_macros(text, "macro b\nendMacro\n")
 
     def test_pills(self):
         png = self.png(22, 62, 6, bytes(62 * (1 + 4 * 22)))
