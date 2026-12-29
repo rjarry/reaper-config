@@ -133,6 +133,7 @@ Converted: tracks, buses, sends, volume, pan, mute, MIDI and audio regions,
 loops, take folders (active take only), fades, tempo and time signature changes,
 markers, volume and pan automation, colors of the MIDI regions. Audio regions
 have the default blue of Logic and tracks have the main color of their regions.
+Tracks that name the sections of old songs with empty regions become markers.
 Apple Loops in AIFF files are played at the tempo of the song, without changing
 their pitch.
 

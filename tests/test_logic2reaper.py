@@ -421,6 +421,16 @@ class LogicxTest(unittest.TestCase):
         self.assertEqual((item.color, track.color), (0x852F16, 0x852F16))
         self.assertEqual(item.notes, [Note(480, 240, 3, 62, 80)])
 
+    def test_sections(self):
+        song = logicx.Importer(Path("song"), [])
+        track = Track("Pas de Sortie")
+        track.items = [MidiItem(0, 960, "intro"), MidiItem(960, 960, "theme")]
+        self.assertTrue(song.is_sections(track))
+        track.items.append(MidiItem(1920, 960, "intro"))  # chords
+        self.assertFalse(song.is_sections(track))
+        track.items[2] = MidiItem(1920, 960, "end", notes=[Note(0, 1, 0, 60, 64)])
+        self.assertFalse(song.is_sections(track))
+
     def test_apple_loop(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp, "loop.aiff")

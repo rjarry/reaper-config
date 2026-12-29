@@ -224,6 +224,12 @@ class Importer:
             colors = Counter(item.color for item in track.items)
             if colors:
                 track.color = colors.most_common(1)[0][0]
+            if self.is_sections(track):
+                # Logic may also have them as markers
+                song.markers = [(round(i.tick), i.name) for i in track.items]
+                track.items = []
+                if not any(track is t for t, _ in self.channels):
+                    continue
             if row[0] == 3:
                 song.master = track
             else:
@@ -305,6 +311,16 @@ class Importer:
             return track
         self.set_channel(track, u16(tail, 0) - 1)
         return track
+
+    def is_sections(self, track: Track) -> bool:
+        """
+        Tell if a track only names the parts of the song with empty regions, as was
+        done before Logic had markers. Names that repeat are chords.
+        """
+        names = {item.name for item in track.items}
+        return 1 < len(names) == len(track.items) and not any(
+            isinstance(i, AudioItem) or i.notes or i.controls for i in track.items
+        )
 
     def set_channel(self, track: Track, number: int):
         ordinal, strip = self.strips[number]
