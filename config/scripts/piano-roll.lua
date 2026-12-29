@@ -1,12 +1,13 @@
 -- Piano roll like Logic: a line in each note shows its velocity, the longer the
 -- louder. Drag a note up or down with the right button to change the velocity of
 -- the selected notes. The note under the mouse is played until the button is
--- released.
+-- released. Double-click on the handle that resizes the piano roll to close it.
 
 local r = reaper
 local VIEW = 1001 -- id of the window with the notes
 local RULER = 64 -- its height in pixels, at the top of the same window
 local DOWN, UP = "WM_RBUTTONDOWN", "WM_RBUTTONUP"
+local DOUBLE = "WM_LBUTTONDBLCLK"
 -- opaque: the lines are light, as in Logic, except on selected notes which are pale
 local LINE, SELECTED_LINE = 0xFFF0F6B8, 0xFF303030
 
@@ -247,10 +248,52 @@ local function attach(window, width, height)
 	end
 end
 
+local dock, last_double -- panel around the piano roll, time of its last double-click
+
+local function release_dock()
+	if dock and r.JS_Window_IsWindow(dock) then
+		r.JS_WindowMessage_Release(dock, DOUBLE)
+	end
+	dock = nil
+end
+
+-- By default, a double-click on the handle at the top of the panel extends it below
+-- the mixer.
+local function close_on_double_click(editor)
+	local docked = editor and r.DockIsChildOfDock(editor) >= 0
+	local panel = docked and r.JS_Window_IsVisible(editor) and r.JS_Window_GetParent(editor)
+		or nil
+	if panel ~= dock then
+		release_dock()
+		if panel then
+			dock = panel
+			r.JS_WindowMessage_Intercept(dock, DOUBLE, false)
+			_, _, last_double = r.JS_WindowMessage_Peek(dock, DOUBLE)
+		end
+	end
+	if not dock then
+		return
+	end
+	local _, _, time, w_low, w_high, x, y = r.JS_WindowMessage_Peek(dock, DOUBLE)
+	if time == last_double then
+		return
+	end
+	last_double = time
+	local _, _, dock_top = r.JS_Window_GetRect(dock)
+	local _, _, editor_top = r.JS_Window_GetRect(editor)
+	if y < editor_top - dock_top then
+		release_dock()
+		r.MIDIEditor_OnCommand(editor, 2) -- File: Close window
+	else
+		r.JS_WindowMessage_Post(dock, DOUBLE, w_low, w_high, x, y)
+	end
+end
+
 local size
 
 local function loop()
 	r.defer(loop)
+	close_on_double_click(r.MIDIEditor_GetActive())
 	local editor = r.MIDIEditor_GetActive()
 	local take = editor and r.MIDIEditor_GetTake(editor)
 	local window = editor and r.JS_Window_FindChildByID(editor, VIEW)
@@ -287,6 +330,7 @@ end
 
 r.atexit(function()
 	detach()
+	release_dock()
 	os.remove(MIDI_FILE)
 end)
 loop()

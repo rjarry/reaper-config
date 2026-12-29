@@ -60,8 +60,9 @@ folder):
     `python3-xlib`.
   - `piano-roll.lua` shows the velocity as a line in each note. Drag a note up
     or down with the right button to change it and hear it with the instrument of
-    its track. The gestures of the left button are in `config/mouse.ini`, with
-    the one that changes the fades of all selected items.
+    its track. Double-click on the handle at the top of the piano roll to close
+    it. The gestures of the left button are in `config/mouse.ini`, with the one
+    that changes the fades of all selected items.
   - `ruler.lua` shows the tempos and time signatures as boxes above the bar
     numbers. Drag a box to move its start. Double-click or right-click on its
     value to edit it, or elsewhere to insert a change under the mouse. Tempos
