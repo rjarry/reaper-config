@@ -242,8 +242,8 @@ local function each_button(callback)
 end
 
 local function draw(lcd)
-	gfx.clear = 0x2E2E2E
-	gfx.set(0.18, 0.18, 0.18)
+	gfx.clear = 0x575757
+	gfx.set(0.34, 0.34, 0.34)
 	gfx.rect(0, 0, gfx.w, gfx.h)
 	each_button(function(button, x)
 		local on = button.on and button.on()

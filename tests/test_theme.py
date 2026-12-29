@@ -54,6 +54,32 @@ class ThemeTest(unittest.TestCase):
         self.assertEqual(pixels[472 + 1 + 3 * (12 + 127) :][:3], bytes([190, 127, 127]))
         self.assertEqual(pixels[1 + 3 * 140 :][:3], bytes(3))
 
+    def test_image_color(self):
+        # white, black, magenta (used by REAPER for margins)
+        old = bytes([0, 255, 255, 255, 100, 0, 0, 0, 100, 255, 0, 255, 255])
+        new = bytes([0, 1, 2, 3, 255, 0, 0, 0, 100, 255, 0, 255, 255])
+        png = theme.set_image_color(self.png(3, 1, 6, old), "#ffffff #010203ff")
+        self.assertEqual(self.pixels(png), new)
+
+    def test_meter(self):
+        prefs = {"background": "#383838", "0": "#00ff00", "100": "#ff0000"}
+        pixels = self.pixels(theme.draw_meter(prefs))
+        self.assertEqual(pixels[1 + 9 : 1 + 15], bytes([0x38] * 3 + [255, 0, 0]))
+        self.assertEqual(pixels[-3:], bytes([0, 255, 0]))
+
+    def test_pills(self):
+        png = self.png(22, 62, 6, bytes(62 * (1 + 4 * 22)))
+        pixels = self.pixels(theme.draw_pills(png, "#102030 #405060"))
+
+        def pixel(x, y):
+            return pixels[y * 89 + 1 + 4 * x :][:4]
+
+        self.assertEqual(pixel(0, 10), bytes(4))
+        self.assertEqual(pixel(1, 2), bytes([0x40, 0x50, 0x60, 0]))
+        self.assertEqual(pixel(1, 10), bytes([0x40, 0x50, 0x60, 255]))
+        self.assertEqual(pixel(10, 59), bytes([0x40, 0x50, 0x60, 255]))
+        self.assertEqual(pixel(10, 10), bytes([0x10, 0x20, 0x30, 255]))
+
     def test_highlight(self):
         # green, gray, magenta (used by REAPER for margins)
         old = bytes([0, 0, 200, 100, 9, 80, 80, 80, 255, 255, 0, 255, 255])
