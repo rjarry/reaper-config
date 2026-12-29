@@ -1,6 +1,7 @@
 -- Piano roll like Logic: a line in each note shows its velocity, the longer the
 -- louder. Drag a note up or down with the right button to change the velocity of
--- the selected notes.
+-- the selected notes. The note under the mouse is played until the button is
+-- released.
 
 local r = reaper
 local VIEW = 1001 -- id of the window with the notes
@@ -13,6 +14,9 @@ local hwnd, bitmap, last_state
 local peeked = { [DOWN] = 0, [UP] = 0 }
 local drag -- velocity change in progress
 local forward_up = false
+-- in seconds: time before the first sound, a click is shorter, and between two sounds
+local DELAY, PERIOD = 0.5, 1.0
+local MIDI_FILE = r.GetResourcePath() .. "/velocity.mid"
 
 -- Return the scroll position and zoom, which are only stored in the item.
 local function read_view(take)
@@ -42,8 +46,28 @@ local function each_note(take, callback)
 	end
 end
 
+-- Return the length of the loop, how many times it is repeated and the end of the item,
+-- in ticks.
+local function repeats(take)
+	local item = r.GetMediaItemTake_Item(take)
+	if r.GetMediaItemInfo_Value(item, "B_LOOPSRC") == 0 then
+		return 0, 0, math.huge
+	end
+	local start = r.GetMediaItemInfo_Value(item, "D_POSITION")
+	local stop = start + r.GetMediaItemInfo_Value(item, "D_LENGTH")
+	local quarters = r.GetMediaSourceLength(r.GetMediaItemTake_Source(take))
+	local length = r.MIDI_GetPPQPosFromProjQN(take, quarters)
+		- r.MIDI_GetPPQPosFromProjQN(take, 0)
+	local last = r.MIDI_GetPPQPosFromProjTime(take, stop)
+	return length, math.max(0, math.ceil(last / length - 1e-6) - 1), last
+end
+
 local function note_at(take, view, x, y)
 	local tick = view.tick + x / view.zoom
+	local length, count = repeats(take)
+	if count > 0 then
+		tick = tick - length * math.max(0, math.min(count, tick // length))
+	end
 	local pitch = view.top - (y - RULER) // view.height
 	local found
 	each_note(take, function(i, first, last, note)
@@ -67,6 +91,37 @@ local function peek(message)
 	end
 end
 
+local function stop_sound()
+	if drag and drag.preview then
+		r.CF_Preview_Stop(drag.preview)
+		r.PCM_Source_Destroy(drag.source)
+		drag.preview = nil
+	end
+end
+
+-- Play the note under the mouse with the instrument of its track. Previews need a
+-- file. The note starts after 10 ticks, because REAPER stops all notes when a preview
+-- starts, and rings until the next one.
+local function play_sound()
+	stop_sound()
+	drag.next_sound = r.time_precise() + PERIOD
+	local _, _, _, _, _, channel, pitch, velocity = r.MIDI_GetNote(drag.take, drag.note)
+	local ticks = math.floor(960 * (PERIOD + 1) * r.Master_GetTempo() / 60)
+	local length =
+		string.char(0x80 | ticks >> 14 & 127, 0x80 | ticks >> 7 & 127, ticks & 127)
+	local events = string.char(10, 0x90 | channel, pitch, velocity)
+		.. length
+		.. string.char(0x80 | channel, pitch, 0, 0, 0xFF, 0x2F, 0)
+	local file = assert(io.open(MIDI_FILE, "wb"))
+	file:write("MThd", string.pack(">I4I2I2I2", 6, 0, 1, 960))
+	file:write("MTrk", string.pack(">s4", events))
+	file:close()
+	drag.source = r.PCM_Source_CreateFromFile(MIDI_FILE)
+	drag.preview = r.CF_CreatePreview(drag.source)
+	r.CF_Preview_SetOutputTrack(drag.preview, 0, r.GetMediaItemTake_Track(drag.take))
+	r.CF_Preview_Play(drag.preview)
+end
+
 local function start_drag(take, note, message)
 	local _, selected = r.MIDI_GetNote(take, note)
 	if not selected then
@@ -74,7 +129,10 @@ local function start_drag(take, note, message)
 		r.MIDI_SetNote(take, note, true, nil, nil, nil, nil, nil, nil, true)
 	end
 	local _, y = r.GetMousePosition()
-	drag = { take = take, y = y, change = 0, message = message, notes = {} }
+	drag = {
+		take = take, note = note, y = y, change = 0, message = message, notes = {},
+		next_sound = r.time_precise() + DELAY,
+	}
 	each_note(take, function(i, _, _, _, velocity, is_selected)
 		if is_selected then
 			drag.notes[i] = velocity
@@ -93,13 +151,18 @@ local function continue_drag()
 			r.MIDI_SetNote(drag.take, i, nil, nil, nil, nil, nil, nil, new, true)
 		end
 	end
+	if r.time_precise() >= drag.next_sound then
+		play_sound()
+	end
 end
 
 local function end_drag(up)
+	local played = drag.preview
+	stop_sound()
 	if drag.moved then
 		local item = r.GetMediaItemTake_Item(drag.take)
 		r.Undo_OnStateChange_Item(0, "Change note velocity", item)
-	else
+	elseif not played then
 		-- only a click: let REAPER show its menu
 		post(DOWN, drag.message)
 		post(UP, up)
@@ -133,19 +196,23 @@ end
 
 local function draw(take, view, width, height)
 	r.JS_LICE_Clear(bitmap, 0)
+	local length, count, stop = repeats(take)
 	each_note(take, function(_, first, last, pitch, velocity, selected)
-		local x = (first - view.tick) * view.zoom
 		local w = (last - first) * view.zoom
 		local y = RULER + (view.top - pitch) * view.height + view.height // 2
-		if x + w > 0 and x < width and y > RULER and y < height and w >= 8 then
-			local from = math.max(0, x + 3)
+		if y <= RULER or y >= height or w < 8 then
+			return
+		end
+		local thick = view.height >= 12 and 2 or 1
+		local color = selected and SELECTED_LINE or LINE
+		for i = 0, count do
+			local tick = first + i * length
+			local x = (tick - view.tick) * view.zoom
+			local from = math.floor(math.max(0, x + 3))
 			local to = math.min(width, x + 3 + (w - 6) * velocity / 127)
-			if to > from then
-				local thick = view.height >= 12 and 2 or 1
-				local left, top = math.floor(from), math.floor(y)
-				local color = selected and SELECTED_LINE or LINE
+			if to > from and tick < stop then
 				r.JS_LICE_FillRect(
-					bitmap, left, top, math.ceil(to - from), thick, color, 1, "COPY"
+					bitmap, from, math.floor(y), math.ceil(to - from), thick, color, 1, "COPY"
 				)
 			end
 		end
@@ -154,6 +221,7 @@ local function draw(take, view, width, height)
 end
 
 local function detach()
+	stop_sound()
 	if hwnd and r.JS_Window_IsWindow(hwnd) then
 		r.JS_WindowMessage_Release(hwnd, DOWN .. "," .. UP)
 		r.JS_Composite_Unlink(hwnd, bitmap, true)
@@ -199,7 +267,9 @@ local function loop()
 	local hide = not view or r.JS_Mouse_GetState(1) & 1 == 1
 	local _, hash = r.MIDI_GetHash(take, true, "")
 	local state = hide and "hidden"
-		or table.concat({ hash, view.tick, view.zoom, view.top, view.height }, " ")
+		or table.concat(
+			{ hash, view.tick, view.zoom, view.top, view.height, repeats(take) }, " "
+		)
 	if state ~= last_state then
 		last_state = state
 		if hide then
@@ -211,5 +281,8 @@ local function loop()
 	end
 end
 
-r.atexit(detach)
+r.atexit(function()
+	detach()
+	os.remove(MIDI_FILE)
+end)
 loop()
