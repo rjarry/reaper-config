@@ -26,7 +26,7 @@ folder):
   documents folder of `~/.config/user-dirs.dirs` only when their project is not
   saved.
   - Files recorded or imported in a project go to its `media` folder.
-  - Projects are saved every 5 minutes to `~/.local/share/reaper/backups`, which
+  - Projects are saved every 5 minutes to `~/.local/state/REAPER/autosave`, which
     replaces the `Backups` folder of each project. To restore a backup, copy it
     next to its project first, otherwise its audio files may not be found.
   - Dragging the edge of an item does not loop it, and stops at the end of the

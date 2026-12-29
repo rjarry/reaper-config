@@ -60,7 +60,7 @@ check-folders:
 # made in REAPER end up here.
 .PHONY: install
 install: check-folders check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN)
-	mkdir -p $(HOME)/.local/share/reaper/backups
+	mkdir -p $(HOME)/.local/state/REAPER/autosave
 	XDG_DOCUMENTS_DIR="$$(xdg-user-dir DOCUMENTS)" SONGS="$(SONGS)" \
 		python3 config/merge-ini.py config/prefs.ini $(REAPER_DIR)/reaper.ini
 	python3 config/merge-ini.py config/mouse.ini $(REAPER_DIR)/reaper-mouse.ini
