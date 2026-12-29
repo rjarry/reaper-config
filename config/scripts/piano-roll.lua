@@ -1,6 +1,5 @@
--- Piano roll like Logic: a line in each note shows its velocity, the longer the
--- louder. Drag a note up or down with the right button to change the velocity of
--- the selected notes. The note under the mouse is played until the button is
+-- Piano roll like Logic: drag a note up or down with the right button to change the
+-- velocity of the selected notes. The one under the mouse is played until the button is
 -- released. Double-click on the handle that resizes the piano roll to close it.
 
 local r = reaper
@@ -8,10 +7,8 @@ local VIEW = 1001 -- id of the window with the notes
 local RULER = 64 -- its height in pixels, at the top of the same window
 local DOWN, UP = "WM_RBUTTONDOWN", "WM_RBUTTONUP"
 local DOUBLE = "WM_LBUTTONDBLCLK"
--- opaque: the lines are light, as in Logic, except on selected notes which are pale
-local LINE, SELECTED_LINE = 0xFFF0F6B8, 0xFF303030
 
-local hwnd, bitmap, last_state
+local hwnd
 local peeked = { [DOWN] = 0, [UP] = 0 }
 local drag -- velocity change in progress
 local forward_up = false
@@ -47,12 +44,11 @@ local function each_note(take, callback)
 	end
 end
 
--- Return the length of the loop, how many times it is repeated and the end of the item,
--- in ticks.
+-- Return the length of the loop in ticks and how many times it is repeated.
 local function repeats(take)
 	local item = r.GetMediaItemTake_Item(take)
 	if r.GetMediaItemInfo_Value(item, "B_LOOPSRC") == 0 then
-		return 0, 0, math.huge
+		return 0, 0
 	end
 	local start = r.GetMediaItemInfo_Value(item, "D_POSITION")
 	local stop = start + r.GetMediaItemInfo_Value(item, "D_LENGTH")
@@ -60,7 +56,7 @@ local function repeats(take)
 	local length = r.MIDI_GetPPQPosFromProjQN(take, quarters)
 		- r.MIDI_GetPPQPosFromProjQN(take, 0)
 	local last = r.MIDI_GetPPQPosFromProjTime(take, stop)
-	return length, math.max(0, math.ceil(last / length - 1e-6) - 1), last
+	return length, math.max(0, math.ceil(last / length - 1e-6) - 1)
 end
 
 local function note_at(take, view, x, y)
@@ -152,6 +148,11 @@ local function continue_drag()
 			r.MIDI_SetNote(drag.take, i, nil, nil, nil, nil, nil, nil, new, true)
 		end
 	end
+	if drag.moved then
+		local velocity = select(8, r.MIDI_GetNote(drag.take, drag.note))
+		local x = r.GetMousePosition()
+		r.TrackCtl_SetToolTip(string.format("%d", velocity), x + 16, y - 24, true)
+	end
 	if r.time_precise() >= drag.next_sound then
 		play_sound()
 	end
@@ -163,6 +164,7 @@ local function end_drag(up)
 	if drag.moved then
 		local item = r.GetMediaItemTake_Item(drag.take)
 		r.Undo_OnStateChange_Item(0, "Change note velocity", item)
+		r.TrackCtl_SetToolTip("", 0, 0, true)
 	elseif up and not played then
 		-- only a click: let REAPER show its menu
 		post(DOWN, drag.message)
@@ -171,9 +173,10 @@ local function end_drag(up)
 	drag = nil
 end
 
-local function right_button(take, view)
+local function right_button(take)
 	local down, up = peek(DOWN), peek(UP)
 	if down then
+		local view = read_view(take)
 		local note = view and note_at(take, view, down.x, down.y)
 		if note then
 			start_drag(take, note, down)
@@ -199,48 +202,16 @@ local function right_button(take, view)
 	end
 end
 
-local function draw(take, view, width, height)
-	r.JS_LICE_Clear(bitmap, 0)
-	local length, count, stop = repeats(take)
-	each_note(take, function(_, first, last, pitch, velocity, selected)
-		local w = (last - first) * view.zoom
-		local y = RULER + (view.top - pitch) * view.height + view.height // 2
-		if y <= RULER or y >= height or w < 8 then
-			return
-		end
-		local thick = view.height >= 12 and 2 or 1
-		local color = selected and SELECTED_LINE or LINE
-		for i = 0, count do
-			local tick = first + i * length
-			local x = (tick - view.tick) * view.zoom
-			local from = math.floor(math.max(0, x + 3))
-			local to = math.min(width, x + 3 + (w - 6) * velocity / 127)
-			if to > from and tick < stop then
-				r.JS_LICE_FillRect(
-					bitmap, from, math.floor(y), math.ceil(to - from), thick, color, 1, "COPY"
-				)
-			end
-		end
-	end)
-	r.JS_Window_InvalidateRect(hwnd, 0, 0, width, height, false)
-end
-
 local function detach()
 	stop_sound()
 	if hwnd and r.JS_Window_IsWindow(hwnd) then
 		r.JS_WindowMessage_Release(hwnd, DOWN .. "," .. UP)
-		r.JS_Composite_Unlink(hwnd, bitmap, true)
 	end
-	if bitmap then
-		r.JS_LICE_DestroyBitmap(bitmap)
-	end
-	hwnd, bitmap, last_state, drag = nil, nil, nil, nil
+	hwnd, drag = nil, nil
 end
 
-local function attach(window, width, height)
+local function attach(window)
 	hwnd = window
-	bitmap = r.JS_LICE_CreateBitmap(true, width, height)
-	r.JS_Composite(hwnd, 0, 0, width, height, bitmap, 0, 0, width, height, true)
 	for _, message in ipairs({ DOWN, UP }) do
 		r.JS_WindowMessage_Intercept(hwnd, message, false)
 		local _, _, time = r.JS_WindowMessage_Peek(hwnd, message)
@@ -289,8 +260,6 @@ local function close_on_double_click(editor)
 	end
 end
 
-local size
-
 local function loop()
 	r.defer(loop)
 	close_on_double_click(r.MIDIEditor_GetActive())
@@ -301,31 +270,11 @@ local function loop()
 		detach()
 		return
 	end
-	local _, width, height = r.JS_Window_GetClientSize(window)
-	if window ~= hwnd or size ~= width .. "x" .. height then
+	if window ~= hwnd then
 		detach()
-		attach(window, width, height)
-		size = width .. "x" .. height
+		attach(window)
 	end
-	local view = read_view(take)
-	right_button(take, view)
-
-	-- notes that are moved with the left button have no line until it is released
-	local hide = not view or r.JS_Mouse_GetState(1) & 1 == 1
-	local _, hash = r.MIDI_GetHash(take, true, "")
-	local state = hide and "hidden"
-		or table.concat(
-			{ hash, view.tick, view.zoom, view.top, view.height, repeats(take) }, " "
-		)
-	if state ~= last_state then
-		last_state = state
-		if hide then
-			r.JS_LICE_Clear(bitmap, 0)
-			r.JS_Window_InvalidateRect(hwnd, 0, 0, width, height, false)
-		else
-			draw(take, view, width, height)
-		end
-	end
+	right_button(take)
 end
 
 r.atexit(function()
