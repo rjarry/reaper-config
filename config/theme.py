@@ -166,6 +166,28 @@ def draw_meter(prefs: dict[str, str]) -> bytes:
     )
 
 
+def draw_key(value: str) -> bytes:
+    """
+    Draw a key of the piano roll, with a line of another color at the bottom. The
+    pink corners tell REAPER not to stretch this line.
+    """
+    fill, line = (bytes.fromhex(c[1:]) + b"\xff" for c in value.split())
+    pink = b"\xff\x00\xff\xff"
+    empty = bytes(4)
+    rows = [
+        pink + empty * 3,
+        empty + fill * 2 + empty,
+        empty + line * 2 + pink,
+        empty * 2 + pink * 2,
+    ]
+    return write_png(
+        [
+            (b"IHDR", struct.pack(">2I5B", 4, 4, 8, 6, 0, 0, 0)),
+            (b"IDAT", zlib.compress(b"".join(b"\0" + row for row in rows))),
+        ]
+    )
+
+
 def draw_pills(png: bytes, value: str) -> bytes:
     """
     Draw rounded boxes with a border of one pixel in the image of a list. It has one
@@ -238,6 +260,8 @@ def main():
                 text = set_parameters(text, prefs["rtconfig"])
                 text = set_elements(text, prefs["rtconfig set"])
                 data = extend_macros(text, mixer).encode("latin-1")
+                for key, value in prefs["piano keys"].items():
+                    new.writestr(f"{Path(name).parent}/{key}.png", draw_key(value))
             elif name.endswith("/midi_note_colormap.png"):
                 data = set_velocity_colors(data, prefs["velocity"])
             elif name.endswith("/meter_strip_v.png"):

@@ -49,6 +49,11 @@ class ThemeTest(unittest.TestCase):
     def pixels(self, png):
         return zlib.decompress(png[png.index(b"IDAT") + 4 : -16])
 
+    def test_key(self):
+        pixels = self.pixels(theme.draw_key("#bebebe #5d5d5d"))
+        self.assertEqual(pixels[17 + 1 + 4 :][:4].hex(), "bebebeff")
+        self.assertEqual(pixels[34 + 1 + 4 :][:8].hex(), "5d5d5dff" * 2)
+
     def test_velocity_colors(self):
         png = self.png(157, 2, 2, bytes(2 * (1 + 3 * 157)))
         png = theme.set_velocity_colors(png, {"1": "#000000", "127": "#7e0000"})
