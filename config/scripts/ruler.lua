@@ -10,10 +10,12 @@ local ROW = 18 -- height of the boxes in pixels
 -- Height of the ruler and top of its bar numbers, measured with rulerlayout=34820
 -- and uiscale=1.1
 local LAYOUTS = {
-	{ height = 76, numbers = 53 }, -- constant tempo and signature
+	{ height = 64, numbers = 36 }, -- constant tempo and signature
 	{ height = 68, numbers = 45 }, -- with changes
-	{ height = 124, numbers = 104 }, -- constant, with markers or regions
-	{ height = 116, numbers = 96 }, -- with both
+	{ height = 76, numbers = 53 }, -- constant, with markers or regions
+	{ height = 84, numbers = 62 }, -- with changes and markers or regions
+	{ height = 124, numbers = 104 }, -- constant, with markers and regions
+	{ height = 116, numbers = 96 }, -- with all of them
 }
 local BACKGROUND, TEXT = 0xFF2A2A2A, 0xFFE6E6E6
 -- two shades, for the boxes that follow each other
@@ -85,10 +87,33 @@ local function draw_row(boxes, colors, top, start, zoom, width)
 	end
 end
 
+local lanes, lanes_state = 0, nil -- how many lanes have markers or regions
+
+-- Hide the lanes of the markers and of the regions when they are empty.
+local function hide_empty_lanes()
+	local changes = r.GetProjectStateChangeCount(0) .. " " .. r.CountProjectMarkers(0)
+	local state = tostring(r.EnumProjects(-1)) .. " " .. changes
+	if state == lanes_state then
+		return
+	end
+	lanes_state, lanes = state, 0
+	local used = {}
+	for i = 0, r.GetNumRegionsOrMarkers(0) - 1 do
+		local marker = r.GetRegionOrMarker(0, i, "")
+		used[r.GetRegionOrMarkerInfo_Value(0, marker, "I_LANENUMBER")] = true
+	end
+	for lane = 0, r.GetSetProjectInfo(0, "RULER_LANE_COUNT", 0, false) - 1 do
+		local key, hidden = "RULER_LANE_HIDDEN:" .. lane, used[lane] and 0 or 1
+		if r.GetSetProjectInfo(0, key, 0, false) ~= hidden then
+			r.GetSetProjectInfo(0, key, hidden, true)
+		end
+		lanes = lanes + 1 - hidden
+	end
+end
+
 local function layout()
 	local changes = r.CountTempoTimeSigMarkers(0) > 0 and 1 or 0
-	local markers = r.CountProjectMarkers(0) > 0 and 2 or 0
-	return LAYOUTS[1 + changes + markers]
+	return LAYOUTS[1 + changes + 2 * math.min(lanes, 2)]
 end
 
 -- Return the top of both rows and the bottom of the last one.
@@ -277,6 +302,7 @@ end
 
 local function loop()
 	r.defer(loop)
+	hide_empty_lanes()
 	set_height()
 	local window = r.JS_Window_FindChildByID(r.GetMainHwnd(), ID)
 	if not window then
@@ -284,10 +310,11 @@ local function loop()
 		return
 	end
 	local _, width, height = r.JS_Window_GetClientSize(window)
-	if window ~= hwnd or size ~= width .. "x" .. height then
+	local new_size = table.concat({ width, height, layout().numbers }, "x")
+	if window ~= hwnd or size ~= new_size then
 		detach()
 		attach(window, width, height)
-		size = width .. "x" .. height
+		size = new_size
 	end
 	local start = r.GetSet_ArrangeView2(0, false, 0, 0)
 	local zoom = r.GetHZoomLevel()
