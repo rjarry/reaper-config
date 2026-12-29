@@ -36,6 +36,8 @@ folder):
     with new recordings, and discards incomplete takes of loop recordings.
   - New tracks are armed when they are selected.
   - The piano roll shows the items that are selected in the arrange view.
+  - The ruler shows bar numbers without time. Items have no buttons, and their
+    name is inside.
 - A dark theme that looks like Logic Pro X is created from the default theme of
   REAPER and selected. Its colors and text sizes are in `config/theme.ini`. The
   ones of the menus and dialogs are in `config/libSwell-user.colortheme`.
@@ -60,6 +62,9 @@ folder):
     or down with the right button to change it. The gestures of the left button
     are in `config/mouse.ini`, with the one that changes the fades of all
     selected items.
+  - `ruler.lua` shows the tempos and time signatures as boxes above the bar
+    numbers. Double-click on a box to change it. The lanes of markers and
+    regions only appear in projects that have some.
 - The effects of `config/effects`, used by the converted songs, are linked in
   the `Effects` folder.
 - The track templates of `config/templates` are linked in the `TrackTemplates`
@@ -76,6 +81,8 @@ folder):
   - R and T zoom out and in, C toggles repeat, K toggles the metronome, O shows
     the media explorer, Backspace deletes, and the parentheses go to the
     previous and next markers.
+  - Alt+T shows or hides the tempo curve and the master track together. By
+    default, it does not hide the track.
   - Two fingers on a trackpad, or the mouse wheel, scroll in both directions and
     zoom when Ctrl is held. With a mouse, hold Shift to scroll or zoom
     horizontally.
