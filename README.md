@@ -56,6 +56,8 @@ folder):
     is saved in projects: the full mixer always shows all tracks.
   - `play.lua` (space bar) starts from the beginning of the loop if repeat is
     on.
+  - `new-track.lua` (Ctrl+T) asks for the type of the new track: mono or stereo
+    audio, instrument or track template.
   - `loop.lua` turns repeat on when a loop region is selected in the ruler.
     Click on the region or turn repeat off to clear it.
   - `space.py` makes the space bar work when a plugin window is focused, except
