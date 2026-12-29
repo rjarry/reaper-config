@@ -32,8 +32,8 @@ folder):
   - Dragging the edge of an item does not loop it, and stops at the end of the
     audio file. To loop an item, press L first.
   - No fades are added to split and recorded items, nor when playback starts.
-  - REAPER asks which project to open when it starts, does not ask what to do
-    with new recordings, and discards incomplete takes of loop recordings.
+  - REAPER starts with a new project, does not ask what to do with new
+    recordings, and discards incomplete takes of loop recordings.
   - New tracks are armed when they are selected.
   - The piano roll shows the items that are selected in the arrange view.
   - The ruler shows bar numbers without time. Items have no buttons, and their
