@@ -28,6 +28,7 @@ CATEGORIES = {
     "guitars": r"guitar",
     "keyboards": r"keyboard|organ|electric piano",
     "pianos": r"piano",
+    "textures": r"textures",
 }
 
 

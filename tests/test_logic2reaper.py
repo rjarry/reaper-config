@@ -1295,6 +1295,31 @@ class SamplersTest(unittest.TestCase):
         self.assertEqual(samplers.lower("Xylophone.exs", notes), 2)
         self.assertEqual([note.pitch for note in notes], [66, 85])
 
+    def test_lost_instruments(self):
+        def sampler(name: str) -> Plugin:
+            data = b"SAMPSAM1" + name.encode().ljust(64, b"\0")
+            return Plugin(0, "EXS24", "", "CLEM", data)
+
+        for name, expected, note, new in (
+            ("Percussion Kit.exs", samplers.PERCUSSION, 81, 57),
+            ("Grosse Caisse.exs", samplers.PERCUSSION, 36, 38),
+            ("Heavy Metal POWERCHORDS.exs", samplers.CLEAN_GUITAR, 24, 36),
+            ("Clavinet ECO.exs", "", 60, 60),
+            ("Fretless Bass.exs", "Fretless Bass.exs", 60, 60),
+        ):
+            result, _, notes = samplers.choose(sampler(name), "")
+            self.assertEqual((result, notes.get(note, note)), (expected, new))
+        clavinet = sampler("Clavinet ECO.exs")
+        (effect,) = effects.convert(clavinet, "t", [], {}, 120)
+        self.assertIn("ToneWerk", effect.name)
+
+        track = Track("t", plugins=[sampler("Heavy Metal POWERCHORDS.exs")])
+        track.items = [MidiItem(0, 960, "", [Note(0, 1, 0, 24, 100)])]
+        song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
+        with mock.patch.object(exs2sfz, "convert_plugin", return_value=("", [])):
+            exs2sfz.convert_song(song, Path(), {})
+        self.assertEqual([n.pitch for n in song.notes(track)], [36, 43])
+
     def test_guitar_amplifier(self):
         """
         The amplifier is added when neither the track nor its bus has one.

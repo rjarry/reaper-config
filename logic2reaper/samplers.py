@@ -6,9 +6,10 @@ of folders of the library, see substitutes.py.
 
 import math
 import re
+from dataclasses import replace
 
 from . import exs
-from .song import Note, Plugin
+from .song import MidiItem, Note, Plugin, Song, Track
 
 # EXS24, its player without editor and the ones of the sample libraries of Logic
 EXS24 = "EXS24", "EXSP24", "Woodwind", "Drum Kits"
@@ -65,6 +66,23 @@ SUPERIOR = (
     (127, 51),
 )
 
+PERCUSSION = "percussion/sonatina_percussion"
+BASS_DRUM = 38
+
+# Notes of the Percussion Kit of Logic, which is lost, and the ones of Sonatina. They are
+# named after the parts of my songs, or the ones of General MIDI.
+PERCUSSION_KIT = {
+    36: BASS_DRUM,
+    41: BASS_DRUM,
+    51: 45,  # cymbals
+    54: 52,  # tambourine
+    55: 45,
+    57: 45,
+    61: 56,  # half open triangle
+    76: 75,  # wood block
+    81: 57,  # open triangle
+}
+
 MALLETS_TOP = 96  # highest note of my xylophone and marimba
 
 
@@ -96,14 +114,43 @@ def guitar(note: int) -> int:
     return note - 12 * math.ceil(max(0, note - high) / 12)
 
 
+def sampler_name(plugin: Plugin) -> str:
+    """
+    Name of the instrument of EXS24 in lower case, empty for the other plugins.
+    """
+    if plugin.name not in EXS24:
+        return ""
+    return exs.plugin_settings(plugin.data)[0].lower().removesuffix(".exs")
+
+
 def is_lead_guitar(plugin: Plugin) -> bool:
     """
     This instrument is lost, it is played by the clean guitar and an amplifier.
     """
-    if plugin.name not in EXS24:
-        return False
-    name, _ = exs.plugin_settings(plugin.data)
-    return name.lower() in ("lead guitar.exs", "lead guitar eco.exs")
+    return sampler_name(plugin) in ("lead guitar", "lead guitar eco")
+
+
+def is_power_chords(plugin: Plugin) -> bool:
+    """
+    Same as above, but each note plays a chord.
+    """
+    return sampler_name(plugin) == "heavy metal powerchords"
+
+
+def is_clavinet(plugin: Plugin) -> bool:
+    """
+    This one is replaced with a synthesizer.
+    """
+    return sampler_name(plugin) == "clavinet eco"
+
+
+def add_fifths(song: Song, track: Track):
+    for t in song.tracks:
+        if (t.channel or t) is track:
+            for item in t.items:
+                if isinstance(item, MidiItem):
+                    fifths = [replace(n, pitch=n.pitch + 7) for n in item.notes]
+                    item.notes = item.notes + fifths
 
 
 def choose(plugin: Plugin, track: str) -> tuple[str, dict[int, int], dict[int, int]]:
@@ -119,7 +166,16 @@ def choose(plugin: Plugin, track: str) -> tuple[str, dict[int, int], dict[int, i
         case sampler if sampler in EXS24:
             if is_lead_guitar(plugin):
                 name = CLEAN_GUITAR
-            else:
+            elif is_power_chords(plugin):
+                name = CLEAN_GUITAR
+                octave = -12  # a guess, my songs play them below the guitar
+            elif sampler_name(plugin) == "percussion kit":
+                name = PERCUSSION
+                notes = {n: PERCUSSION_KIT.get(n, n) for n in range(128)}
+            elif sampler_name(plugin) == "grosse caisse":
+                name = PERCUSSION
+                notes = {n: BASS_DRUM for n in range(128)}
+            elif not is_clavinet(plugin):
                 name, params = exs.plugin_settings(plugin.data)
         # my songs only use Clav for guitars, through an amplifier
         case "Clav" | "EVD6":

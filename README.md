@@ -313,9 +313,9 @@ Other samplers also need `-s`. They play instruments of the library, chosen in
   raw guitar, one octave below the notes
 
 The samples of the raw guitar have no effect. When the song has no amplifier
-after it, TONE3000 is added with the `clean` preset, or `lead` for the lost lead
-guitar of Logic. The notes that this guitar does not have are moved by whole
-octaves.
+after it, TONE3000 is added with the `clean` preset, `lead` for the lost lead
+guitar of Logic, or `rhythm` for its power chords, whose notes get a fifth. The
+notes that this guitar does not have are moved by whole octaves.
 
 The instruments are added to the library, which is shared by all songs. A song
 has its own settings for each instrument: when they change the result, another
@@ -325,7 +325,7 @@ settings. The settings are ignored for `DrumKIT Diabeteman`, which is the same
 in all songs.
 
 Instruments of the Logic library are replaced by the closest ones I have or by
-free ones, see `logic2reaper/substitutes.py`. A warning is printed for each of
+free ones, see `logic2reaper/substitutes.py` and `samplers.py`. A warning is printed for each of
 them, and for instruments which are not found.
 
 ## Instrument library

@@ -199,6 +199,20 @@ class Exs2SfzTest(unittest.TestCase):
                     files, ["salamander.sfz", "readme.txt", "as1_v1.flac", "ame.flac"]
                 )
 
+    def test_rebuilt(self):
+        with tempfile.TemporaryDirectory() as t:
+            source = Path(t).resolve() / "Textures/3_schoolyard.aif"
+            source.parent.mkdir()
+            source.touch()
+            out = Path(t, "out")
+            args = {}, "s", out, exs2sfz.index([t])
+            path, warnings = exs2sfz.convert_plugin("Schoolyard.exs", *args)
+            self.assertEqual(path, "textures/schoolyard/schoolyard.sfz")
+            self.assertEqual(warnings, [])
+            text = (out / path).read_text()
+            self.assertIn("sample=samples/3_schoolyard.aif", text)
+            self.assertIn("pitch_keycenter=60", text)
+
     def test_settings(self):
         with tempfile.TemporaryDirectory() as t:
             source, target = Path(t, "a.sfz"), Path(t, "out/b.sfz")

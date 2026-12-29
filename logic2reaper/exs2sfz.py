@@ -8,11 +8,12 @@ import re
 import sys
 from collections import defaultdict
 from collections.abc import Iterable
+from copy import deepcopy
 from pathlib import Path
 
 from . import battery, exs, library, samplers, sfz, substitutes
 from .song import Song
-from .substitutes import COLLECTED, SUBSTITUTES
+from .substitutes import COLLECTED, REBUILT, SUBSTITUTES
 
 # Instruments which sound the same in all songs, whatever their settings.
 SAME_IN_ALL_SONGS = {"drumkit diabeteman.exs"}
@@ -79,15 +80,17 @@ def convert_file(
     files: dict[str, list[str]],
     song: str = "",
     params: dict[int, int] | None = None,
+    instrument: exs.Instrument | None = None,
 ) -> tuple[Path, list[str]]:
     """
     Convert an instrument, and the version of it which has the parameters of a song
-    if there are any. Return the path of the latter and a list of warnings.
+    if there are any. Return the path of the latter and a list of warnings. The source
+    does not have to exist if the instrument is given.
     """
     source = source.resolve()
     name = library.slug(source.stem)
     folder = top / library.category(source) / name
-    instrument = exs.parse(source.read_bytes())
+    instrument = instrument or exs.parse(source.read_bytes())
     text, copies, warnings = convert(instrument, source, files)
     if instrument.samples and not copies:
         raise ValueError("no sample found")
@@ -121,10 +124,14 @@ def convert_plugin(
         if not (top / path).exists():
             substitutes.collect(name, top / path)
         return path, warnings
-    if name.lower() not in files:
-        raise ValueError(f"{name} not found")
-    source = Path(files[name.lower()][0])
-    path, extra = convert_file(source, top, files, song, params)
+    rebuilt = REBUILT.get(name.lower())
+    file = rebuilt.samples[0].name if rebuilt else name
+    if file.lower() not in files:
+        raise ValueError(f"{file} not found")
+    source = Path(files[file.lower()][0])
+    if rebuilt:
+        source = source.with_name(name)
+    path, extra = convert_file(source, top, files, song, params, deepcopy(rebuilt))
     return str(path.relative_to(top)), warnings + extra
 
 
@@ -181,6 +188,8 @@ def convert_song(song: Song, top: Path, files: dict[str, list[str]]):
                 )
             for note in song.notes(track) if notes else ():
                 note.pitch = notes[note.pitch]
+            if samplers.is_power_chords(plugin):
+                samplers.add_fifths(song, track)
             if octaves := samplers.lower(name, song.notes(track)):
                 song.warnings.append(
                     f"{track.name}: notes too high for {name}, lowered {octaves} octave(s)"

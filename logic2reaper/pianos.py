@@ -102,6 +102,14 @@ def evp88(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     ]
 
 
+def clavinet(warnings: list[str]) -> list[Effect]:
+    """
+    Replace the clavinet of EXS24.
+    """
+    warnings.append("Clavinet ECO replaced with ToneWerk, check its tone and level")
+    return [tonewerk({"instrument": CLAVINET, "humanize": 0})]
+
+
 def evd6(plugin: Plugin, warnings: list[str]) -> list[Effect]:
     """
     ToneWerk has a single model of clavinet, without the pickup positions, the filter

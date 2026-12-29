@@ -135,6 +135,8 @@ def convert(
         # the other ones are guitars, replaced with samples
         case "EVD6" if not samplers.choose(plugin, track)[0]:
             return pianos.evd6(plugin, warnings)
+        case name if samplers.is_clavinet(plugin):
+            return pianos.clavinet(warnings)
         case "ES1":
             return synths.es1(plugin, warnings)
         case "ES P":
@@ -197,7 +199,9 @@ def guitar(track: Track, warnings: list[str]):
     """
     if not any(map(amplifiers, [track] + [bus for bus, _ in track.sends])):
         lead = any(map(samplers.is_lead_guitar, track.plugins))
-        tone, gain = ("lead", 5) if lead else ("clean", 0)
+        chords = any(map(samplers.is_power_chords, track.plugins))
+        tone = "lead" if lead else "rhythm" if chords else "clean"
+        gain = 5 if lead or chords else 0
         track.effects.insert(0, amps.capture("raw guitar", tone, gain, warnings))
 
 

@@ -7,7 +7,7 @@ libraries, collected from the downloads of "make library".
 import argparse
 from pathlib import Path
 
-from . import library
+from . import exs, library
 
 DOWNLOADS = Path.home() / ".local/share/sfz"
 
@@ -86,6 +86,7 @@ _REPLACED = {
     "strings/sonatina_violin_pizzicato": ("violin (pizzicato)",),
     "woodwinds/sonatina_flute": ("flute", "flute solo"),
     "Alto Sax.exs": ("alto sax eco", "alto sax extended"),
+    "Classic Hip Hop Remix.exs": ("rnb remix",),
     "DrumKIT Diabeteman.exs": (
         "drum kit diabete dry",
         "drum kit diabete funk",
@@ -114,6 +115,31 @@ _REPLACED = {
     "Tenor Sax.exs": ("tenor sax eco",),
     "Vibraphone.exs": ("vibraphon hs",),
     "Xylophone.exs": ("xylophone light", "xyl_trem+rs"),
+}
+# Lost instruments that have a single sample: its root note and its loop are in the file
+REBUILT = {
+    "schoolyard.exs": exs.Instrument(
+        zones=[
+            exs.Zone(
+                one_shot=False,
+                pitch=True,
+                reverse=False,
+                key=60,
+                tune=0,
+                pan=0,
+                volume=0,
+                keys=(0, 127),
+                velocities=(0, 127),
+                start=0,
+                end=510108,
+                loop=(0, 510108),
+                crossfade=0,
+                group=-1,
+                sample=0,
+            )
+        ],
+        samples=[exs.Sample("3_schoolyard.aif", "", 510108)],
+    )
 }
 SUBSTITUTES = {f"{name}.exs": new for new, names in _REPLACED.items() for name in names}
 
