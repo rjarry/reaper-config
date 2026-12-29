@@ -393,6 +393,7 @@ insert from the `reaper-config` menu of the track templates:
 - `guitar_clean`, `guitar_blues`, `guitar_crunch`, `guitar_metal_rhythm` and
   `guitar_metal_lead`: the raw guitar through different amplifiers
 - `guitar_nylon`
+- `piano_grand`: Salamander without effects
 
 To change one, save the track over it (Save tracks as track template), in the
 `reaper-config` folder. The `.RTrackTemplate` files that REAPER uses contain the
