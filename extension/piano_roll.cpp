@@ -18,6 +18,7 @@
 #include "logic.h"
 
 #define VIEW 1001 // id of the window with the notes
+#define RULER scaled(64) // its height, at the top of the same window
 #define ROW 12 // default height of the notes in pixels
 // in seconds: time before the first sound, a click is shorter, and between two sounds
 #define DELAY 0.5
@@ -136,16 +137,6 @@ static bool get_note(MediaItem_Take *take, int i, struct note *n)
 		&n->pitch, &n->velocity);
 }
 
-// Height of the ruler, at the top of the same window.
-static int ruler_height()
-{
-	char scale[32] = "";
-
-	get_config_var_string("uiscale", scale, sizeof(scale));
-	double value = atof(scale);
-	return 64 * (value > 0 ? value : 1);
-}
-
 // Read the scroll position and zoom, which are only stored in the item.
 static bool read_view(MediaItem_Take *take, struct view *view)
 {
@@ -189,7 +180,7 @@ static int note_at(MediaItem_Take *take, int x, int y)
 	struct note n;
 	int found = -1;
 
-	y -= ruler_height();
+	y -= RULER;
 	if (y < 0 || !read_view(take, &view))
 		return -1;
 	double tick = view.tick + x / view.zoom;

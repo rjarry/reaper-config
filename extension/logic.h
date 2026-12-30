@@ -95,6 +95,8 @@ bool is_hooked(HWND);
 // let REAPER handle a message
 LRESULT reaper_proc(HWND, UINT, WPARAM, LPARAM);
 HWND find_child(HWND parent, int id, const char *class_name);
+// Apply the scale of the interface and the one of the desktop, like REAPER does.
+int scaled(double size);
 // update everything soon, outside of the callbacks of REAPER
 void post_update();
 // changes when another project is opened, even in the same tab

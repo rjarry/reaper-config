@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 
@@ -45,6 +46,17 @@ HWND find_child(HWND parent, int id, const char *class_name)
 			return found;
 	}
 	return NULL;
+}
+
+int scaled(double size)
+{
+	char value[32] = "";
+
+	get_config_var_string("uiscale", value, sizeof(value));
+	double scale = atof(value);
+	if (scale <= 0)
+		scale = 1;
+	return size * scale * SWELL_GetScaling256() / 256 + 1e-6;
 }
 
 bool same_project(char (&last)[4096])

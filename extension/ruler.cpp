@@ -17,7 +17,7 @@
 
 #include "logic.h"
 
-#define ROW 18 // height of the boxes in pixels
+#define ROW scaled(17) // height of the boxes in pixels
 #define CLICK 4 // the mouse moves less than this during a click
 
 struct box {
@@ -27,18 +27,18 @@ struct box {
 
 typedef std::vector<struct box> boxes;
 
-// Height of the ruler and top of its bar numbers, measured with rulerlayout=34820 and
-// uiscale=1.1
+// Height of the ruler, which REAPER scales, and rows above its bar numbers. Measured with
+// rulerlayout=34820.
 static const struct layout {
 	int height;
-	int numbers;
+	int rows;
 } layouts[] = {
-	{64, 36}, // constant tempo and signature
-	{68, 45}, // with changes
-	{76, 53}, // constant, with markers or regions
-	{84, 62}, // with changes and markers or regions
-	{124, 104}, // constant, with markers and regions
-	{116, 96}, // with all of them
+	{64, 2}, // constant tempo and signature
+	{68, 2}, // with changes
+	{76, 3}, // constant, with markers or regions
+	{84, 3}, // with changes and markers or regions
+	{124, 6}, // constant, with markers and regions
+	{116, 5}, // with all of them
 };
 
 static HWND ruler;
@@ -109,6 +109,14 @@ static const struct layout &layout()
 	return layouts[changes + 2 * std::min(lanes, 2)];
 }
 
+static int numbers_top()
+{
+	int space = CountTempoTimeSigMarkers(NULL) > 0 ? 10 : 2;
+
+	// each row is rounded by REAPER
+	return layout().rows * scaled(16) + scaled(space);
+}
+
 static double view_start()
 {
 	double start, end;
@@ -149,7 +157,7 @@ static void draw_row(HDC dc, boxes &list, const int (&colors)[2], int top, int w
 			continue;
 		RECT r = {(int)left, top, (int)right - 1, top + ROW - 1};
 		fill(dc, r, colors[i % 2]);
-		r.left += 5;
+		r.left += scaled(5);
 		DrawText(dc, list[i].text.c_str(), -1, &r, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 	}
 }
@@ -158,7 +166,7 @@ static void draw(HDC dc)
 {
 	static const int tempo_colors[] = {RGB(61, 83, 106), RGB(51, 70, 90)};
 	static const int signature_colors[] = {RGB(87, 75, 108), RGB(74, 63, 92)};
-	int bottom = layout().numbers;
+	int bottom = numbers_top();
 	double first, last;
 	boxes tempos, signatures;
 	RECT r;
@@ -183,7 +191,7 @@ static void draw(HDC dc)
 
 static bool over_boxes(int y)
 {
-	int bottom = layout().numbers;
+	int bottom = numbers_top();
 	return y >= bottom - 2 * ROW && y < bottom;
 }
 
@@ -249,13 +257,13 @@ static struct box box_at(double time, bool is_tempo)
 // Open the window of REAPER that changes the marker under the mouse, or inserts one.
 static void edit(int x, int y)
 {
-	bool is_tempo = y < layout().numbers - ROW;
+	bool is_tempo = y < numbers_top() - ROW;
 	double time = time_at(x), cursor = GetCursorPositionEx(NULL);
 	struct box box = box_at(time, is_tempo);
 	double left = std::max(0.0, (box.time - view_start()) * GetHZoomLevel());
 
 	// about 7 pixels per digit
-	bool on_text = x < left + 5 + 7 * box.text.size();
+	bool on_text = x < left + scaled(5 + 7 * box.text.size());
 	SetEditCurPos2(NULL, on_text ? box.time : snap(time, is_tempo), false, false);
 	Main_OnCommand(40256, 0); // Tempo envelope: Insert tempo/time signature marker
 	SetEditCurPos2(NULL, cursor, false, false);
@@ -263,7 +271,7 @@ static void edit(int x, int y)
 
 static void press(int x, int y)
 {
-	bool is_tempo = y < layout().numbers - ROW, has_signature = false;
+	bool is_tempo = y < numbers_top() - ROW, has_signature = false;
 	double time = time_at(x);
 	struct box box = box_at(time, is_tempo);
 
@@ -418,7 +426,7 @@ void ruler_update(bool changed)
 		if (!ruler)
 			return;
 		if (!font)
-			font = CreateFont(12, 0, 0, 0, 500, 0, 0, 0, 0, 0, 0, 0, 0, "Inter");
+			font = CreateFont(scaled(11), 0, 0, 0, 500, 0, 0, 0, 0, 0, 0, 0, 0, "Inter");
 		hook_window(ruler, ruler_proc);
 		changed = true;
 	}

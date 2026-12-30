@@ -13,9 +13,9 @@
 
 #define DOCK_LEFT 1
 #define NEW_TRACK "_RS9ee8565f2e9e91adf8138bac862092c91c681f91" // see reaper-kb.ini
-// Center of the button below the last track and its radius, with uiscale=1.1
-#define CENTER 38
-#define RADIUS 14
+// Center of the button below the last track and its radius
+#define CENTER scaled(35)
+#define RADIUS scaled(13)
 
 static MediaTrack *source, *output; // tracks which are shown
 static MediaTrack *clicked_source, *clicked_output; // send that was clicked
