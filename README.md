@@ -78,6 +78,12 @@ folder):
     value to edit it, or elsewhere to insert a change under the mouse. Tempos
     move on the grid, and signatures from bar to bar. The lanes of markers and
     regions only appear in projects that have some.
+- The plugin of the `extension` folder, when it is installed, replaces the
+  scripts that keep running, except the control bar. It gets the events of REAPER
+  instead of looking for changes 30 times per second. It can also copy notes when
+  Ctrl is pressed after the start of a drag in the piano roll. Install the
+  `reaper-logic` package, see below, then run `make install` again. Delete
+  `UserPlugins/reaper_logic.so` to go back to the scripts.
 - The effects of `config/effects`, used by the converted songs, are linked in
   the `Effects` folder.
 - The track templates of `config/templates` are linked in the `TrackTemplates`
@@ -416,7 +422,8 @@ delete both files.
 
 ## Plugin packages
 
-`rpm/` holds the packaging of VST3 plugins:
+`rpm/` holds the packaging of `reaper-logic`, made from the `extension` folder,
+and of VST3 plugins:
 
 - [sfizz-ui](https://github.com/sfztools/sfizz-ui), a sampler for SFZ
   instruments, replaces EXS24
@@ -444,8 +451,8 @@ To install them from
 
 ```
 sudo dnf copr enable rjarry/audio-utils
-sudo dnf install apurrr2500 dusk-audio-plugins pulteqfx septima sfizz-ui \
-  surge-xt tonewerk unfairboy-067
+sudo dnf install apurrr2500 dusk-audio-plugins pulteqfx reaper-logic septima \
+  sfizz-ui surge-xt tonewerk unfairboy-067
 ```
 
 To work on the packages, from the `rpm` folder:
@@ -466,6 +473,8 @@ use.
 To update, change `Version`, or `commit` and `date`, in the spec. Then check the
 version of the bundled sources:
 
+- reaper-logic: `sdk_commit` and `wdl_commit` are the last commits of the SDK of
+  REAPER and of WDL
 - septima: `juce_commit` is the commit of its `libs/JUCE` submodule
 - apurrr2500 and unfairboy-067: `juce_version` is in their `CMakeLists.txt`
 - dusk-audio-plugins: `juce_version` is in `.github/workflows/build.yml`, and

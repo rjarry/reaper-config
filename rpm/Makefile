@@ -4,6 +4,7 @@ commit := $(shell sed -n 's/^%global commit //p' sfizz-ui.spec)
 vendor = sfizz-ui-vendor-$(commit).tar.xz
 pulteqfx := $(shell sed -n 's/^Version: *//p' pulteqfx.spec)
 crates = pulteqfx-crates-$(pulteqfx).tar.xz
+logic := $(shell sed -n 's/^Version: *//p' reaper-logic.spec)
 surge := $(shell sed -n 's/^Version: *//p' surge-xt.spec)
 surge_commit = 0e34802
 chroots = fedora-44-x86_64 fedora-45-x86_64 fedora-rawhide-x86_64
@@ -40,6 +41,11 @@ surge-xt-$(surge)-free.tar.zst:
 	gunzip -c surge-source-$(surge_commit).tar.gz | \
 		tar --delete ./resources/data/impulses_3rdparty/Voxengo | zstd -T4 -10 -o $@.tmp
 	mv $@.tmp $@
+
+srpm-reaper-logic: reaper-logic-$(logic).tar.gz
+
+reaper-logic-$(logic).tar.gz: ../LICENSE $(wildcard ../extension/*.cpp) ../extension/logic.h ../extension/Makefile
+	tar -czf $@ --transform 's,^(.*/)?,reaper-logic-$(logic)/,x' $^
 
 .PHONY: mock
 mock: $(chroots:%=mock-%)

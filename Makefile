@@ -12,6 +12,8 @@ AMP_PRESETS = $(HOME)/.config/TONE3000/Presets/Factory
 FM = $(HOME)/.vst3/Six-Sines.vst3
 DELAY = $(HOME)/.vst3/QDelay.vst3
 ORGAN = /usr/lib64/lv2/b_synth
+# from the reaper-logic package, optional
+LOGIC = $(wildcard /usr/lib64/reaper-logic/reaper_logic.so)
 SFZ = $(HOME)/.local/share/sfz
 PIANO = $(SFZ)/AccurateSalamander
 SSO = $(SFZ)/SonatinaSymphonicOrchestra
@@ -83,6 +85,7 @@ install: check-folders check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN)
 	python3 -B -m logic2reaper.templates restore config/templates
 	[ $(SCRIPTS)/__startup.lua -ef config/scripts/__startup.lua ] || \
 		ln -s --backup=numbered $(CURDIR)/config/scripts/__startup.lua $(SCRIPTS)/__startup.lua
+	$(if $(LOGIC),ln -sf $(LOGIC) $(PLUGINS)/)
 
 # write the copies of the track templates that git tracks
 .PHONY: templates
