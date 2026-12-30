@@ -102,7 +102,7 @@ folder):
   - Enter goes to the start of the song, in the piano roll too (`start.lua`),
     instead of starting playback.
   - In the piano roll, B splits the selected notes, instead of S, M mutes them
-    and J joins them.
+    and J joins them. Ctrl+Shift+Up and Down move them by one octave.
 - The [SWS](https://www.sws-extension.org/) and
   [js_ReaScriptAPI](https://github.com/juliansader/ReaExtensions) extensions are
   downloaded (x86_64 only) and their checksum is verified.
