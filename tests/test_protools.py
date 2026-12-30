@@ -4,8 +4,8 @@ import unittest
 import wave
 from pathlib import Path
 
-from logic2reaper import collect, compressors, protools
-from logic2reaper.song import AudioItem
+from logic_exporter import collect, compressors, protools
+from logic_exporter.song import AudioItem
 
 
 def block(kind: int, *parts: bytes) -> bytes:

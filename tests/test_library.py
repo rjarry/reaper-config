@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from logic2reaper import library
+from logic_exporter import library
 
 
 class FolderTest(unittest.TestCase):

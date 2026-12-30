@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from logic2reaper import exs, exs2sfz, library, rpp, sfz, substitutes
-from logic2reaper.song import Plugin, Song, Track
-from logic2reaper.substitutes import COLLECTED
+from logic_exporter import exs, exs2sfz, library, rpp, sfz, substitutes
+from logic_exporter.song import Plugin, Song, Track
+from logic_exporter.substitutes import COLLECTED
 
 
 def block(order: str, kind: int, name: bytes, payload: bytes, flag: int = 0) -> bytes:

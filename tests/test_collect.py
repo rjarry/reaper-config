@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from logic2reaper import cockos, collect
-from logic2reaper.song import AudioItem, Song, Track
+from logic_exporter import cockos, collect
+from logic_exporter.song import AudioItem, Song, Track
 
 
 class CollectTest(unittest.TestCase):

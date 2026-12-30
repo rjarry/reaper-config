@@ -129,12 +129,12 @@ REAPER itself is not installed.
 
 ## Converting Logic songs
 
-`logic2reaper` converts `.logicx` (Logic Pro X), `.logic` (Logic 7 to 9) and
+`logic_exporter` converts `.logicx` (Logic Pro X), `.logic` (Logic 7 to 9) and
 `.lso` (Logic 5 and 6) songs to REAPER projects. It only needs Python 3.10 or
 later and never changes the song:
 
 ```
-python3 -m logic2reaper "My Song.logic" my-song.RPP
+python3 -m logic_exporter "My Song.logic" my-song.RPP
 ```
 
 The output file must not exist. It refers to the audio files of the song where
@@ -278,7 +278,7 @@ The files that are missing next to the song are searched by name in the folders
 of `-s`:
 
 ```
-python3 -m logic2reaper -s ~/samples "My Song.logic" ~/songs/jazz/my_song
+python3 -m logic_exporter -s ~/samples "My Song.logic" ~/songs/jazz/my_song
 ```
 
 This creates `my_song.RPP`, `audio/` and `report.txt`, which has the warnings
@@ -291,7 +291,7 @@ a folder, because the two mono files of each stereo recording are merged into
 one:
 
 ```
-python3 -m logic2reaper "My Session.ptf" ~/songs/metal/my_session
+python3 -m logic_exporter "My Session.ptf" ~/songs/metal/my_session
 ```
 
 Converted: audio clips, fades and crossfades with their curves, tracks, aux
@@ -312,11 +312,11 @@ With `-s`, a folder where EXS24 instruments and their samples are searched in
 all sub folders, the instruments are converted and loaded in sfizz (see below):
 
 ```
-python3 -m logic2reaper -s ~/samples "My Song.logic" my-song.RPP
+python3 -m logic_exporter -s ~/samples "My Song.logic" my-song.RPP
 ```
 
 Other samplers also need `-s`. They play instruments of the library, chosen in
-`logic2reaper/samplers.py`:
+`logic_exporter/samplers.py`:
 
 - Battery 2 and 3: the kit stored in the song, with its own samples. Only the
   layout, the volume, the pan, the pitch and the mute groups of the cells are
@@ -345,7 +345,7 @@ settings. The settings are ignored for `DrumKIT Diabeteman`, which is the same
 in all songs.
 
 Instruments of the Logic library are replaced by the closest ones I have or by
-free ones, see `logic2reaper/substitutes.py` and `samplers.py`. A warning is printed for each of
+free ones, see `logic_exporter/substitutes.py` and `samplers.py`. A warning is printed for each of
 them, and for instruments which are not found.
 
 ## Instrument library
@@ -382,7 +382,7 @@ converted, or only the ones given before the last argument. If several have the
 same name, the first folder in alphabetical order wins:
 
 ```
-python3 -m logic2reaper.exs2sfz -s ~/samples ~/library
+python3 -m logic_exporter.exs2sfz -s ~/samples ~/library
 ```
 
 The samples are copied, the original files are not changed.

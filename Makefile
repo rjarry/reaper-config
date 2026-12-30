@@ -21,7 +21,7 @@ GUITAR = $(SFZ)/FreePatsDirectGuitar
 # Folders of the projects and of the SFZ instruments. They are saved in the settings of
 # REAPER and sfizz, and read from there when they are not given.
 SONGS ?= $(shell sed -n 's/^defsavepath=//p' $(wildcard $(REAPER_DIR)/reaper.ini) /dev/null)
-SAMPLES ?= $(shell python3 -B -m logic2reaper.library)
+SAMPLES ?= $(shell python3 -B -m logic_exporter.library)
 
 $(SWS): url = https://github.com/reaper-oss/sws/releases/download/v2.14.0.7/reaper_sws-x86_64.so
 $(SWS): sha256 = 4cf0629aeeff346c1ed9a355ce826febfacf9775bd6f49f09b1b4f9f053b8644
@@ -68,7 +68,7 @@ install: check-folders check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN)
 	python3 config/merge-ini.py config/mouse.ini $(REAPER_DIR)/reaper-mouse.ini
 	touch $(REAPER_DIR)/reaper-menu.ini
 	python3 config/merge-ini.py config/menu.ini $(REAPER_DIR)/reaper-menu.ini
-	python3 -B -m logic2reaper.library "$(SAMPLES)"
+	python3 -B -m logic_exporter.library "$(SAMPLES)"
 	python3 -B config/theme.py config/theme.ini $(THEMES)/Default_7.0.ReaperThemeZip \
 		$(THEMES)/Logic.ReaperThemeZip
 	cp config/libSwell-user.colortheme $(REAPER_DIR)/
@@ -82,7 +82,7 @@ install: check-folders check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN)
 	ln -sfn $(CURDIR)/config/effects $(EFFECTS)/reaper-config
 	mkdir -p $(TEMPLATES)
 	ln -sfn $(CURDIR)/config/templates $(TEMPLATES)/reaper-config
-	python3 -B -m logic2reaper.templates restore config/templates
+	python3 -B -m logic_exporter.templates restore config/templates
 	[ $(SCRIPTS)/__startup.lua -ef config/scripts/__startup.lua ] || \
 		ln -s --backup=numbered $(CURDIR)/config/scripts/__startup.lua $(SCRIPTS)/__startup.lua
 	$(if $(LOGIC),ln -sf $(LOGIC) $(PLUGINS)/)
@@ -90,7 +90,7 @@ install: check-folders check-closed $(SWS) $(JS) $(AMP) $(FM) $(DELAY) $(ORGAN)
 # write the copies of the track templates that git tracks
 .PHONY: templates
 templates:
-	python3 -B -m logic2reaper.templates strip config/templates
+	python3 -B -m logic_exporter.templates strip config/templates
 
 $(SWS) $(JS): | check-closed
 	mkdir -p $(@D)
@@ -151,8 +151,8 @@ $(GUITAR):
 library: $(PIANO) $(SSO) $(GUITAR)
 	$(if $(SAMPLES),,$(error set SAMPLES to the folder of your SFZ instruments))
 	$(if $(EXS24),,$(error set EXS24 to the folder of your EXS24 instruments and samples))
-	python3 -B -m logic2reaper.exs2sfz -s "$(EXS24)" "$(SAMPLES)"
-	python3 -B -m logic2reaper.substitutes "$(SAMPLES)"
+	python3 -B -m logic_exporter.exs2sfz -s "$(EXS24)" "$(SAMPLES)"
+	python3 -B -m logic_exporter.substitutes "$(SAMPLES)"
 
 .PHONY: test
 test:

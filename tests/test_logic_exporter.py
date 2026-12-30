@@ -10,7 +10,7 @@ from typing import Any
 from unittest import mock
 from xml.etree import ElementTree
 
-from logic2reaper import (
+from logic_exporter import (
     amps,
     battery,
     cockos,
@@ -29,7 +29,7 @@ from logic2reaper import (
     septima,
     templates,
 )
-from logic2reaper.song import (
+from logic_exporter.song import (
     TICKS,
     AudioItem,
     Effect,

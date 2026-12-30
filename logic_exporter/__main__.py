@@ -27,7 +27,7 @@ def report(song: Song) -> list[str]:
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="logic2reaper", description=__doc__)
+    parser = argparse.ArgumentParser(prog="logic_exporter", description=__doc__)
     parser.add_argument("song", type=Path)
     parser.add_argument(
         "output",
