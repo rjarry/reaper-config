@@ -1405,6 +1405,15 @@ class RppTest(unittest.TestCase):
         ):
             self.assertIn(line, lines)
 
+    def test_envelopes_replace_fader_and_pan(self):
+        track = Track("t", volume=0.5, pan=-0.5)
+        song = Song("s", [(0, 120.0)], [(0, 4, 4)], tracks=[track])
+        self.assertIn("VOLPAN 0.50000000 -0.500000 -1 -1 1", rpp.write(song))
+        track.volume_points = [(0, 0.25)]
+        self.assertIn("VOLPAN 1.00000000 -0.500000 -1 -1 1", rpp.write(song))
+        track.pan_points = [(0, 0.5)]
+        self.assertIn("VOLPAN 1.00000000 0.000000 -1 -1 1", rpp.write(song))
+
 
 if __name__ == "__main__":
     unittest.main()

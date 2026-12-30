@@ -156,10 +156,13 @@ def write_effects(song: Song, tag: str, effects: list[Effect]) -> list[str]:
 
 
 def write_track(song: Song, track: Track) -> list[str]:
+    # REAPER applies the envelopes on top of the fader and the pan
+    volume = 1.0 if track.volume_points else track.volume
+    pan = 0.0 if track.pan_points else track.pan
     lines = [
         "<TRACK",
         f"NAME {quote(track.name)}",
-        f"VOLPAN {track.volume:.8f} {track.pan:.6f} -1 -1 1",
+        f"VOLPAN {volume:.8f} {pan:.6f} -1 -1 1",
         f"MUTESOLO {int(track.mute)} 0 0",
         f"MAINSEND {int(track.to_master)} 0",
     ]
