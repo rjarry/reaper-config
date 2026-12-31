@@ -107,8 +107,8 @@ def write_plugin(effect: Effect) -> list[str]:
         return [f'<JS {effect.file} ""', " ".join(values), ">"]
     if effect.ports:
         values = " ".join(f"{k} {v:g}" for k, v in effect.ports.items())
-        # the first input also receives the right channel of the track
-        pin = ["<IN_PINS", "PIN 0 0 1", ">"]
+        # the input of a mono plugin also receives the right channel of the track
+        pin = ["<IN_PINS", "PIN 0 0 1", ">"] if effect.inputs == 1 else []
         return [f'<LV2 "{effect.name}" {effect.file} ""', *pin, f"P {values}", ">"]
     if effect.name.startswith("LV2"):
         text = effect.state.decode().replace("\n", "\nn|")

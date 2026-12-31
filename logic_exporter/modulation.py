@@ -95,4 +95,4 @@ def rotor(plugin: Plugin, warnings: list[str]) -> Effect:
     }
     name = "LV2: x42 Whirl - Rotary Speaker (Robin Gareus) (1->2ch)"
     uri = "http://gareus.org/oss/lv2/b_whirl#extended"
-    return Effect(name, uri, ports=ports)
+    return Effect(name, uri, inputs=1, ports=ports)
