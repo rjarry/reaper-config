@@ -1,3 +1,8 @@
+; text of dialogs and menus, then of the menu bar
+default_font_size 14
+menubar_font_size 14
+menubar_height 20
+
 ; dark menus and dialogs
 _3dface #383838
 _3dshadow #242424
