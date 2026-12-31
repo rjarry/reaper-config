@@ -34,7 +34,9 @@ folder):
   - No fades are added to split and recorded items, nor when playback starts.
   - REAPER starts with a new project, does not ask what to do with new
     recordings, and discards incomplete takes of loop recordings.
-  - New tracks are armed when they are selected.
+  - New tracks are not armed, even when they are selected. Audio tracks do not
+    play their input, instruments do once they are armed. REAPER warns when
+    recording starts without any armed track.
   - The piano roll shows the items that are selected in the arrange view.
   - The ruler shows bar numbers without time. Items have no buttons, and their
     name is inside.

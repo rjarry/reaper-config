@@ -64,12 +64,12 @@ local function instrument_track()
 	r.Main_OnCommand(40701, 0) -- Insert virtual instrument on new track...
 	local function wait()
 		if r.CountTracks(0) > count then
-			if name ~= "" then
-				-- or the next undo loses the name
-				r.Undo_BeginBlock()
-				set_name()
-				r.Undo_EndBlock("Rename track", 1)
-			end
+			-- without its own undo point, the next undo loses these changes
+			r.Undo_BeginBlock()
+			-- REAPER arms it, whatever the settings of new tracks
+			r.SetMediaTrackInfo_Value(r.GetSelectedTrack(0, 0), "I_RECARM", 0)
+			set_name()
+			r.Undo_EndBlock("Set up instrument track", 1)
 			return
 		end
 		if r.JS_Window_Find("Insert Virtual Instrument on New Track...", true) then
