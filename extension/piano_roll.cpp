@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Drag a note up or down with the right button to change the velocity of the selected
 // notes. The one under the mouse is played until the button is released. Press Ctrl
-// while dragging notes to copy them. Double-click on the handle that resizes the piano
-// roll to close it. The first one that opens is zoomed in.
+// while dragging notes to copy them. Notes added with Alt have the velocity of the last
+// selected one. Double-click on the handle that resizes the piano roll to close it. The
+// first one that opens is zoomed in.
 
 #include <algorithm>
 #include <atomic>
@@ -123,6 +124,9 @@ static struct {
 	MediaItem_Take *take;
 	std::vector<struct note> notes;
 } moved;
+
+static MediaItem_Take *added_take; // where a note is being added
+static int last_velocity = -1; // of the last selected note
 
 static MediaItem_Take *current_take()
 {
@@ -277,6 +281,7 @@ static bool end_velocity()
 	StopTrackPreview2(NULL, &drag.preview);
 	pthread_mutex_destroy(&drag.preview.mutex);
 	bool played = drag.sound->played;
+	last_velocity = drag.sound->velocity;
 	delete drag.sound;
 	drag.sound = NULL;
 	if (drag.moved) {
@@ -298,6 +303,59 @@ static std::vector<struct note> selected_notes(MediaItem_Take *take)
 			notes.push_back(n);
 	}
 	return notes;
+}
+
+// Notes can be selected without a click. Keep the last one that was clicked if it is
+// still selected.
+static void update_last_velocity(MediaItem_Take *take)
+{
+	std::vector<struct note> notes = selected_notes(take);
+
+	for (auto &n : notes) {
+		if (n.velocity == last_velocity)
+			return;
+	}
+	if (!notes.empty())
+		last_velocity = notes.back().velocity;
+}
+
+static int count_notes(MediaItem_Take *take)
+{
+	int notes = 0;
+
+	MIDI_CountEvts(take, &notes, NULL, NULL);
+	return notes;
+}
+
+// REAPER gives new notes the velocity of the last one that was clicked with the left
+// button, even if it was changed since. There is no function to set it: change the note
+// once the button is released, doing it before prevents from extending it.
+static LRESULT start_note(MediaItem_Take *take, HWND hwnd, UINT msg, WPARAM w, LPARAM l)
+{
+	int count = count_notes(take);
+
+	Undo_BeginBlock2(NULL); // undo the note and its velocity together
+	LRESULT ret = reaper_proc(hwnd, msg, w, l);
+	if (count_notes(take) > count)
+		added_take = take;
+	else
+		Undo_EndBlock2(NULL, "Edit notes", UNDO_STATE_ITEMS);
+	return ret;
+}
+
+static void end_note(MediaItem_Take *take)
+{
+	struct note n;
+
+	if (ValidatePtr2(NULL, take, "MediaItem_Take*")) {
+		for (int i = 0; get_note(take, i, &n); i++) {
+			// the other notes are deselected
+			if (n.selected)
+				MIDI_SetNote(take, i, NULL, NULL, NULL, NULL, NULL, NULL,
+					&last_velocity, NULL);
+		}
+	}
+	Undo_EndBlock2(NULL, "Insert note", UNDO_STATE_ITEMS);
 }
 
 static bool ctrl_pressed()
@@ -336,6 +394,8 @@ static LRESULT notes_proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
 {
 	int x = GET_X_LPARAM(l), y = GET_Y_LPARAM(l), note;
 	MediaItem_Take *take;
+	struct note n;
+	bool ctrl;
 	LRESULT ret;
 
 	switch (msg) {
@@ -359,9 +419,20 @@ static LRESULT notes_proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
 		break;
 	case WM_LBUTTONDOWN:
 		take = current_take();
-		note = take && !ctrl_pressed() ? note_at(take, x, y) : -1;
-		ret = reaper_proc(hwnd, msg, w, l);
-		moved.active = note >= 0;
+		note = take ? note_at(take, x, y) : -1;
+		ctrl = ctrl_pressed();
+		if (take)
+			update_last_velocity(take);
+		if (note >= 0 && get_note(take, note, &n))
+			last_velocity = n.velocity;
+		if (take && note < 0 && y >= RULER && last_velocity > 0 && !added_take
+			&& (GetAsyncKeyState(VK_MENU) & 0x8000)
+			&& MIDIEditor_GetSetting_int(MIDIEditor_GetActive(), "default_note_vel")
+				!= last_velocity)
+			ret = start_note(take, hwnd, msg, w, l);
+		else
+			ret = reaper_proc(hwnd, msg, w, l);
+		moved.active = note >= 0 && !ctrl;
 		if (moved.active) {
 			moved.take = take;
 			moved.notes = selected_notes(take);
@@ -377,6 +448,13 @@ static LRESULT notes_proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
 			return ret;
 		}
 		moved.active = false;
+		if (added_take) {
+			take = added_take;
+			added_take = NULL; // REAPER releases the capture
+			ret = reaper_proc(hwnd, msg, w, l);
+			end_note(take);
+			return ret;
+		}
 		break;
 	case WM_MOUSEMOVE:
 		if (drag.active) {
@@ -390,10 +468,18 @@ static LRESULT notes_proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
 	case WM_CAPTURECHANGED:
 		if (drag.active)
 			end_velocity();
+		if (added_take) {
+			end_note(added_take);
+			added_take = NULL;
+		}
 		break;
 	case WM_DESTROY:
 		if (drag.active)
 			end_velocity();
+		if (added_take) {
+			end_note(added_take);
+			added_take = NULL;
+		}
 		moved.active = false;
 		notes_view = NULL;
 		break;
@@ -459,4 +545,8 @@ void piano_roll_stop()
 {
 	if (drag.active)
 		end_velocity();
+	if (added_take) {
+		end_note(added_take);
+		added_take = NULL;
+	}
 }

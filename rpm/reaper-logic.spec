@@ -2,7 +2,7 @@
 %global wdl_commit 7e63ee35806a28d44cf02e7236a5c20ab34a5b2e
 
 Name:           reaper-logic
-Version:        0.1.1
+Version:        0.1.2
 Release:        1%{?dist}
 Summary:        REAPER extension that makes it behave like Logic Pro
 # Zlib is the license of the SDK of REAPER and of SWELL

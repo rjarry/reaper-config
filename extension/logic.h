@@ -49,6 +49,7 @@
 #define REAPERAPI_WANT_GetTrackNumSends
 #define REAPERAPI_WANT_GetTrackSendInfo_Value
 #define REAPERAPI_WANT_MIDIEditor_GetActive
+#define REAPERAPI_WANT_MIDIEditor_GetSetting_int
 #define REAPERAPI_WANT_MIDIEditor_GetTake
 #define REAPERAPI_WANT_MIDIEditor_OnCommand
 #define REAPERAPI_WANT_MIDI_CountEvts

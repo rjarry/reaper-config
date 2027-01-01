@@ -83,7 +83,8 @@ folder):
 - The plugin of the `extension` folder, when it is installed, replaces the
   scripts that keep running, except the control bar. It gets the events of REAPER
   instead of looking for changes 30 times per second. It can also copy notes when
-  Ctrl is pressed after the start of a drag in the piano roll. Install the
+  Ctrl is pressed after the start of a drag in the piano roll, and gives the notes
+  added with Alt the velocity of the last selected one. Install the
   `reaper-logic` package, see below, then run `make install` again. Delete
   `UserPlugins/reaper_logic.so` to go back to the scripts.
 - The effects of `config/effects`, used by the converted songs, are linked in
