@@ -63,6 +63,8 @@ The 72 options that differ, in the order of this document. Shortcuts, theme and 
 | [Appearance > Track Meters](preferences/appearance.md#appearance--track-meters) | Meter decay (dB/sec) | 120 | **40** |
 | [Appearance > Zoom/Scroll/Offset](preferences/appearance.md#appearance--zoomscrolloffset) | Vertical zoom center | Track at view center (default) | **Track under mouse** |
 | [Appearance > Zoom/Scroll/Offset](preferences/appearance.md#appearance--zoomscrolloffset) | Horizontal zoom center | Edit cursor or play cursor (default) | **Mouse cursor** |
+| [Editing Behavior](preferences/editing.md#editing-behavior) | Move edit cursor on: time selection change | off | **on** |
+| [Editing Behavior](preferences/editing.md#editing-behavior) | Clear time selection when edit cursor moves on click in arrange view | off | **on** |
 | [Editing Behavior](preferences/editing.md#editing-behavior) | Link loop points to time selection | on | **off** |
 | [Editing Behavior > MIDI Editor](preferences/editing.md#editing-behavior--midi-editor) | Active MIDI item follows selection changes in arrange view | off | **on** |
 | [Editing Behavior > MIDI Editor](preferences/editing.md#editing-behavior--midi-editor) | Selection is linked to visibility | off | **on** |

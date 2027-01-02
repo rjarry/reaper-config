@@ -18,14 +18,14 @@
 
 | Setting | Default | Mine | Key (bit) | Description |
 |---|---|---|---|---|
-| Move edit cursor on: time selection change | off |  | `itemclickmovecurs` (4) | The edit cursor (where playback will begin) moves to the start of the time selection when you change the time selection. |
+| Move edit cursor on: time selection change | off | **on** | `itemclickmovecurs` (4) | The edit cursor (where playback will begin) moves to the start of the time selection when you change the time selection. |
 | Move edit cursor on: razor edit change | off |  | `itemclickmovecurs` (512) | The edit cursor (where playback will begin) moves to the start of the razor edit when you create the razor edit or move it without contents. |
 | Move edit cursor on: pasting/inserting media | on |  | `itemclickmovecurs` (8) | The edit cursor (where playback will begin) moves to the mouse when pasting or inserting media items. |
 | Move edit cursor on: clicking fixed lane comp area | off |  | `itemclickmovecurs` (1024) | The edit cursor (where playback will begin) moves to start of the fixed lane comp area when you click the area. |
 | Move edit cursor to end of recorded items on record stop | off |  | `itemclickmovecurs` (16) | The edit cursor (where playback will begin) moves to the end of newly recorded items when recording stops. |
 | Link loop points to time selection | on | **off** | `locklooptotime` (1) | Time selection and loop points can be linked, or unlinked so that they can be set or cleared independently. |
 | Clear loop points on click in ruler | off |  | `itemclickmovecurs` (32) | Loop points are cleared using the escape key, or optionally by single-clicking in the ruler/timeline area. |
-| Clear time selection when edit cursor moves on click in arrange view | off |  | `itemclickmovecurs` (64) | The time selection is cleared using the escape key, or optionally whenever a mouse click in the arrange view moves the edit cursor. |
+| Clear time selection when edit cursor moves on click in arrange view | off | **on** | `itemclickmovecurs` (64) | The time selection is cleared using the escape key, or optionally whenever a mouse click in the arrange view moves the edit cursor. |
 | Minimum time selection/loop/razor edit length (pixels) | 0 |  | `minlooppx` | Constrain the mouse-edited time selection, loop, and razor edit length to a minimum pixel size. |
 | Tab through MIDI notes | off |  | `tabtotransflag` (1) | Tab-to-transient can ignore MIDI items, or consider MIDI notes as transients. |
 | Treat media item edges as transients | off |  | `tabtotransflag` (16) | Tab-to-transient can tab past media item edges, or consider media item edges as transients. |
