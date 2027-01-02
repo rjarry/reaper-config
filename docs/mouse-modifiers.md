@@ -61,7 +61,7 @@ Preferences > Editing Behavior > Mouse Modifiers. 90 gestures, each with up to 1
 
 | Modifier | Default | Mine |
 |---|---|---|
-| Default action | Marquee select items |  |
+| Default action | Marquee select items | **Marquee select items and time** |
 | Shift | Marquee add to item selection |  |
 | Ctrl | Select time |  |
 | Shift+Ctrl | Create fixed lane comp area |  |
@@ -452,7 +452,7 @@ Available: No action; Add CC event; Add CC event ignoring snap; Reset CC segment
 
 | Modifier | Default | Mine |
 |---|---|---|
-| Default action | Marquee select notes/CC |  |
+| Default action | Marquee select notes/CC | **Marquee select notes/CC and time** |
 | Shift | Marquee add to notes/CC selection |  |
 | Ctrl | Marquee toggle note/CC selection |  |
 | Alt | Marquee select notes/CC and time |  |
@@ -535,7 +535,7 @@ Available: No action; Insert note > Just insert; Insert note > Ignoring snap; In
 
 | Modifier | Default | Mine |
 |---|---|---|
-| Default action | Deselect all notes and move edit cursor |  |
+| Default action | Deselect all notes and move edit cursor | **Deselect all notes** |
 | Ctrl | Deselect all notes and move edit cursor ignoring snap |  |
 | Alt | Deselect all notes | **Insert note** |
 | Shift+Alt | Insert note ignoring snap |  |
@@ -647,7 +647,7 @@ Available: No action; Move item > Just move; Move item > Ignoring snap; Move ite
 
 | Modifier | Default | Mine |
 |---|---|---|
-| Default action | Select item and move edit cursor |  |
+| Default action | Select item and move edit cursor | **Select item** |
 | Shift | Add items to selection, if already selected extend time selection |  |
 | Ctrl | Toggle item selection |  |
 | Shift+Ctrl | Select item and move edit cursor ignoring snap |  |
@@ -1137,7 +1137,7 @@ Available: No action; Move tempo marker; Move tempo marker ignoring snap; Move t
 
 | Modifier | Default | Mine |
 |---|---|---|
-| Default action | Select time |  |
+| Default action | Select time | **Marquee select items** |
 | Shift | Move time selection |  |
 | Ctrl | Draw a copy of the selected media item |  |
 | Shift+Ctrl | Draw a copy of the selected media item ignoring snap |  |
@@ -1151,7 +1151,7 @@ Available: No action; Draw a copy of the selected media item > Just draw; Draw a
 
 | Modifier | Default | Mine |
 |---|---|---|
-| Default action | Deselect all items and move edit cursor |  |
+| Default action | Deselect all items and move edit cursor | **Deselect all items** |
 | Shift | Extend time selection |  |
 | Ctrl | Deselect all items and move edit cursor ignoring snap |  |
 | Shift+Ctrl | Extend time selection ignoring snap |  |

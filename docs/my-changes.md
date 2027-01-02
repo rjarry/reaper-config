@@ -70,12 +70,18 @@ The 72 options that differ, in the order of this document. Shortcuts, theme and 
 | [Media > Peaks Generation](preferences/media.md#media--peaks-generation) | Put new peak files in peaks/ subfolder relative to media | on | **off** |
 | [Plug-ins > VST](preferences/plugins.md#plug-ins--vst) | VST plug-in paths | ~/.vst;~/.vst3 | **~/.vst;~/.vst3;/usr/lib/vst3** |
 | [Plug-ins > LV2/CLAP](preferences/plugins.md#plug-ins--lv2clap) | LV2 plug-in paths | /usr/lib/lv2;/usr/local/lib/lv2;~/.lv2 | **~/.lv2;/usr/lib64/lv2** |
+| Mouse: Arrange view, right drag | Default action | Marquee select items | **Marquee select items and time** |
+| Mouse: MIDI editor, right drag | Default action | Marquee select notes/CC | **Marquee select notes/CC and time** |
 | Mouse: MIDI piano roll, left drag | Default action | Insert note, drag to extend or change pitch | **Marquee select notes** |
 | Mouse: MIDI piano roll, left drag | Alt | Erase notes | **Insert note, drag to extend** |
+| Mouse: MIDI piano roll, left click | Default action | Deselect all notes and move edit cursor | **Deselect all notes** |
 | Mouse: MIDI piano roll, left click | Alt | Deselect all notes | **Insert note** |
 | Mouse: Media item, left drag | Alt | Move item contents ignoring snap | **Copy item** |
+| Mouse: Media item, left click | Default action | Select item and move edit cursor | **Select item** |
 | Mouse: Media item fade/autocrossfade, left drag | Default action | Move fade ignoring snap | **Move fade (relative edge edit)** |
+| Mouse: Track, left drag | Default action | Select time | **Marquee select items** |
 | Mouse: Track, left drag | Alt | none | **Draw an empty MIDI item** |
+| Mouse: Track, left click | Default action | Deselect all items and move edit cursor | **Deselect all items** |
 | Mouse: Track, left click | Alt | Deselect all items | **Insert new MIDI item...** |
 | [Project settings > Media](project-settings.md#project-settings--media) | Path to save media files | Media | **media** |
 

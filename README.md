@@ -75,6 +75,9 @@ folder):
     button are in `config/mouse.ini`, with those of the arrange view: Alt+click or
     Alt+drag on a track creates a MIDI item, Alt+drag on an item copies it, and
     dragging a fade changes the fades of all selected items.
+    Clicks only move the edit cursor in the ruler. In the arrange view and the piano
+    roll, a left drag on an empty area selects items or notes, and a right drag also
+    selects the time.
   - `ruler.lua` shows the tempos and time signatures as boxes above the bar
     numbers. Drag a box to move its start. Double-click or right-click on its
     value to edit it, or elsewhere to insert a change under the mouse. Tempos
