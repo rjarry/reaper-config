@@ -34,10 +34,6 @@ The 72 options that differ, in the order of this document. Shortcuts, theme and 
 | [Project > Item Loop Defaults](preferences/project.md#project--item-loop-defaults) | Loop source for: MIDI items | on | **off** |
 | [Project > Item Loop Defaults](preferences/project.md#project--item-loop-defaults) | Loop source for: recorded items | on | **off** |
 | [Project > Item Loop Defaults](preferences/project.md#project--item-loop-defaults) | Loop source for: glued items | on | **off** |
-| [Audio > Device](preferences/audio.md#audio--device) | Input channels | 2 | **0** |
-| Audio > Device: ALSA | Sample rate | 44100 | **48000** |
-| Audio > Device: PulseAudio | Sample rate | 44100 | **48000** |
-| Audio > Device: Dummy Audio | Sample rate | 44100 | **48000** |
 | [Audio > Playback](preferences/audio.md#audio--playback) | Stop/repeat playback at end of project | on | **off** |
 | [Audio > Playback](preferences/audio.md#audio--playback) | Tiny fade in on playback start | on | **off** |
 | [Audio > Recording](preferences/audio.md#audio--recording) | Preview update frequency (Hz) | 3 | **30** |

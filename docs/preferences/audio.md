@@ -49,7 +49,7 @@ Options of the "Use all project master outs" button:
 | Setting | Default | Mine | Key (bit) | Description |
 |---|---|---|---|---|
 | Audio system | JACK |  | `linux_audio_mode` | *Interface used to access the sound card. With PipeWire, JACK and PulseAudio both work through its compatibility layers.* Choices: JACK; ALSA; Dummy Audio; PulseAudio. |
-| Input channels | 2 | **0** | `linux_audio_nch_in` | *Number of input channels that are opened.* |
+| Input channels | 2 |  | `linux_audio_nch_in` | *Number of input channels that are opened.* |
 | Output channels | 2 |  | `linux_audio_nch_out` | *Number of output channels that are opened.* |
 | Auto-start jackd | off |  | `jack_options` (1) | *Starts the JACK server when it is not running.* |
 | jackd launch command | (empty) |  | `jack_launchcmd` | *Command that starts JACK. When empty, libjack chooses.* |
@@ -66,11 +66,11 @@ With the ALSA audio system:
 
 | Setting | Default | Mine | Description |
 |---|---|---|---|
-| Input channels | 2 | **0** | *Number of input channels that are opened.* |
+| Input channels | 2 |  | *Number of input channels that are opened.* |
 | Input device | (empty) |  | *Sound card used for recording. Empty until one is chosen.* |
 | Output channels | 2 |  | *Number of output channels that are opened.* |
 | Output device | (empty) |  | *Sound card used for playback. Empty until one is chosen.* |
-| Sample rate | 44100 | **48000** | *Samples per second.* Choices: 44100; 48000; 88200; 96000; 176400; 192000. |
+| Sample rate | 44100 | | *Samples per second.* Choices: 44100; 48000; 88200; 96000; 176400; 192000. |
 | Blocksize | 512 |  | *Samples per block. Smaller has less latency but uses more CPU.* Choices: 16; 32; 64; 128; 256; 512; 1024; 2048. |
 | Bit depth | 32 |  | *Precision of the samples sent to the card.* Choices: 16; 24; 32. |
 | Periods | 3 |  | *Number of blocks in the buffer of the card. More is safer but adds latency.* Choices: 2; 3; 4; 5; 6; 7; 8. |
@@ -84,9 +84,9 @@ With the PulseAudio audio system:
 
 | Setting | Default | Mine | Description |
 |---|---|---|---|
-| Input channels | 2 | **0** | *Number of input channels that are opened.* |
+| Input channels | 2 |  | *Number of input channels that are opened.* |
 | Output channels | 2 |  | *Number of output channels that are opened.* |
-| Sample rate | 44100 | **48000** | *Samples per second.* Choices: 44100; 48000; 88200; 96000; 176400; 192000. |
+| Sample rate | 44100 | | *Samples per second.* Choices: 44100; 48000; 88200; 96000; 176400; 192000. |
 | Blocksize | 512 |  | *Samples per block. Smaller has less latency but uses more CPU.* Choices: 16; 32; 64; 128; 256; 512; 1024; 2048. |
 | Allow projects to override device sample rate | on |  | *The sample rate of the project settings is used for the device.* |
 
@@ -94,9 +94,9 @@ With the Dummy Audio audio system:
 
 | Setting | Default | Mine | Description |
 |---|---|---|---|
-| Input channels | 2 | **0** | *Number of input channels that are opened.* |
+| Input channels | 2 |  | *Number of input channels that are opened.* |
 | Output channels | 2 |  | *Number of output channels that are opened.* |
-| Sample rate | 44100 | **48000** | *Samples per second.* Choices: 44100; 48000; 88200; 96000; 176400; 192000. |
+| Sample rate | 44100 | | *Samples per second.* Choices: 44100; 48000; 88200; 96000; 176400; 192000. |
 | Blocksize | 512 |  | *Samples per block. Smaller has less latency but uses more CPU.* Choices: 16; 32; 64; 128; 256; 512; 1024; 2048. |
 | Allow projects to override device sample rate | on |  | *The sample rate of the project settings is used for the device.* |
 

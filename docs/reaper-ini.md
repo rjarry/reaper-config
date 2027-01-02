@@ -186,7 +186,7 @@ All the variables of the configuration that REAPER gives to extensions, and the 
 | `linux_audio_mode` | 0 |  | Audio system: 0 is JACK. Controls: Audio > Device: Audio system. |
 | `linux_audio_nch_in` | see control |  | Number of input channels. Controls: Audio > Device: Input channels. |
 | `linux_audio_nch_out` | see control |  | Number of output channels. Controls: Audio > Device: Output channels. |
-| `linux_audio_srate` | not read | **48000** | Sample rate of ALSA, PulseAudio and dummy audio, in Hz. |
+| `linux_audio_srate` | not read |  | Sample rate of ALSA, PulseAudio and dummy audio, in Hz. |
 | `linux_audio_srateor` | not read |  | Projects can change the sample rate of the device. |
 | `linux_auto_pasuspend` | see control |  | Auto-suspend PulseAudio. Controls: Audio > Device: Auto-suspend PulseAudio. |
 | `linux_disable_pm` | see control |  | Disable power management. Controls: Audio > Device: Disable power management if supported (requires permissions to /dev/cpu_dma_latency). |
